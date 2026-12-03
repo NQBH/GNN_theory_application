@@ -1,0 +1,68 @@
+\section{Notation}\label{app:notation}
+
+The same graph may index a data matrix, an operator, and a family of outputs. The two tables distinguish their index sets and give the convention for each permutation and matrix product. Symbols local to a theorem are defined in its statement.
+
+{\small
+\begin{longtable}{L{0.26\linewidth}L{0.52\linewidth}L{0.15\linewidth}}
+\caption{Core symbols.}\label{tab:notation-core}\\
+\toprule
+Symbol & Meaning & Defined in\\
+\midrule\endfirsthead
+\toprule
+Symbol & Meaning & Defined in\\
+\midrule\endhead
+\bottomrule\endfoot
+$G$ & a graph in the class specified for the result & \cref{def:multigraph}\\
+$V$, $n=|V|$ & vertex set and its size; vertices $u,v,w$ & \cref{def:multigraph}\\
+$E$ & edge set of a simple undirected graph & \cref{sec:framework}\\
+$\Arcs$, $m=|\Arcs|$ & arcs of a multigraph; $a\in\Arcs$ & \cref{def:multigraph}\\
+$s(a)$, $t(a)$ & sender and receiver of the arc $a$ & \cref{def:multigraph}\\
+$\Rel$, $\tau_\Arcs$, $\tau_V$ & relation types; type of an arc; type of a vertex & \cref{def:multigraph}\\
+$X\in\R^{n\times d_x}$, $x_v$ & vertex attributes & \cref{def:multigraph}\\
+$X^\Arcs\in\R^{m\times d_e}$, $e_a$ & arc attributes & \cref{def:multigraph}\\
+$x_G\in\R^{d_G}$ & graph-level attribute & \cref{def:multigraph}\\
+$A$, $A_r$ & weighted adjacency with receiver rows: $A_{vw}$ is the total weight of the arcs $w\to v$; its relation-$r$ part & \cref{def:relation-adjacency}\\
+$D_{\mathrm{in}}$, $D_{\mathrm{out}}$ & $\diag(A\one)$ and $\diag(A^\top\one)$ & \cref{def:relation-adjacency}\\
+$N(v)$, $N_r(v)$ & senders of the arcs into $v$, and those of relation $r$ & \cref{def:relation-adjacency}\\
+$S$ & a propagation operator built from $A$, such as $\widetilde D^{-1/2}\widetilde A\widetilde D^{-1/2}$ & \cref{sec:filters}\\
+$L$; $\ell$ & depth; layer index, written as a superscript in parentheses & \cref{def:typed-mp}\\
+$h_v^{(\ell)}$, $H^{(\ell)}$ & state of $v$ after $\ell$ layers; matrix of all states & \cref{def:typed-mp}\\
+$m_a^{(\ell)}$, $M^{(\ell)}$ & message on the arc $a$; matrix of all messages & \cref{def:typed-mp}\\
+$\mbar_{v,r}^{(\ell)}$ & sum of the relation-$r$ messages received by $v$ & \cref{def:typed-mp}\\
+$\phi$, $\psi$, $\rho$, $\zeta$ & message, update, readout and pre-pooling maps & \cref{def:typed-mp,cor:heads}\\
+$\pi\in\Sym_n$, $P_\pi$ & vertex relabelling and its matrix, $(P_\pi)_{\pi(v),v}=1$ & \cref{def:relabelling}\\
+$\pi_\Arcs\in\Sym_m$, $P_{\pi_\Arcs}$ & arc relabelling and its matrix & \cref{def:relabelling}\\
+$\theta\in\Theta$, $f_\theta$ & parameters and the model they define & \cref{sec:objectives}\\
+$\ell(\widehat y,y)$ & loss; written as a function, $\ell$ is the loss, and as a superscript in parentheses it is the layer index & \cref{sec:objectives}\\
+$\Omega(\theta)$ & regularizer & \cref{eq:objective}\\
+$\mathcal D$ & data distribution & \cref{sec:generalization}\\
+$\mathcal S$, $N$ & training sample and its size & \cref{eq:objective}\\
+$R_{\mathcal D}(h)$, $\widehat R_{\mathcal S}(h)$ & risk and empirical risk & \cref{sec:generalization}\\
+$\Prob$, $\Exp$ & probability and expectation & ---\\
+$k$ & order of a Weisfeiler--Leman refinement; length of a tuple & \cref{sec:structural-expressivity}\\
+\end{longtable}
+
+\begin{longtable}{L{0.26\linewidth}L{0.52\linewidth}L{0.15\linewidth}}
+\caption{Local symbols of \cref{sec:framework,sec:message-passing,sec:architectures,sec:objectives}.}\label{tab:notation-part1}\\
+\toprule
+Symbol & Meaning & Defined in\\
+\midrule\endfirsthead
+\toprule
+Symbol & Meaning & Defined in\\
+\midrule\endhead
+\bottomrule\endfoot
+$O$, $\Gamma_\eta$, $\eta$ & raw observations; graph constructor; its fitted state & \cref{sec:construction}\\
+$\mathcal F_t$ & information available at time $t$ & \cref{def:nonanticipating}\\
+$T_{\mathrm{in}}$; $0<\delta_1<\dots<\delta_J$ & length of the input window; forecast horizons & \cref{sec:regimes}\\
+$\mathcal U$, $\mathcal I$; $n_{\mathcal U}$, $n_{\mathcal I}$ & users and items; their numbers & \cref{sec:regimes}\\
+$\widehat Y$ & matrix of predicted scores or outputs & \cref{sec:regimes}\\
+$\widetilde A$, $\widetilde D$ & $A+I$ and its degree matrix & \cref{eq:gcn}\\
+$g_\theta(S)$; $S=U\Lambda U^\top$ & polynomial filter $\sum_{j=0}^K\theta_jS^j$; orthogonal decomposition for real symmetric $S$ & \cref{eq:poly-filter}\\
+$T_{\mathrm f}$, $T_{\mathrm b}$; $\mathrm{DC}(X)$ & forward and backward transition matrices; diffusion convolution & \cref{sec:filters}\\
+$\Theta_{\mathrm{id}}$; $H^{*}$ & learned identity table; combined LightGCN embedding & \cref{ex:identity-tables,sec:lightgcn}\\
+$B$; $J_{\mathrm{in}}$ & non-backtracking transition matrix; incoming incidence matrix & \cref{sec:dmpnn}\\
+$p_v\in\R^{d_p}$; $R$; $b$; $\kappa$ & positions; orthogonal matrix; translation; EGNN normalizer & \cref{sec:egnn}\\
+$\mathcal Q$; $w_z$ & law of (user, positive item, comparison item) triples; observation weights & \cref{eq:bpr,eq:objective}\\
+$\mathfrak G$, $g$ & a group and its elements & \cref{lem:composition}\\
+$\mathcal P$ & evaluation protocol & \cref{def:protocol}\\
+\end{longtable}}

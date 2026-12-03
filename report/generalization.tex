@@ -1,0 +1,425 @@
+\section{Propagation, stability and computational cost}
+\label{sec:propagation}
+
+Three different mechanisms can restrict the information available to a node: a finite receptive field, contraction of propagated features, and a limited communication channel. Their hypotheses and conclusions are different. A short path does not prevent a bottleneck, and a bottleneck does not require spectral contraction.
+
+\subsection{Locality and contraction}
+Fix the complete communication graph, its edge weights and attributes, global covariates, preprocessing state, and model parameters. Consider $L$ local layers, with local initial features, no global-statistic feedback, and elementary updates that use only the receiver state and its incoming neighbors. If the readout uses only the final state of that node, its output factors through the initial features in its incoming radius-$L$ ball. This is a dependence statement under fixed context, rather than a comparison across graphs with different normalizations. Indeed, one layer extends the dependency set by at most one incoming edge. The statement concerns the communication graph. A virtual node, globally computed feature or global attention layer changes its premises.
+
+\begin{proposition}[Linear propagation]
+Let $S\in\mathbb R^{n\times n}$ be symmetric. Let $\mathcal U$ be its full eigenvalue-one subspace, let $\Pi$ be the orthogonal projection onto $\mathcal U$, and suppose that every other eigenvalue has modulus at most $\rho<1$. For $H^{L}=S^LX$,
+\[
+ \|(I-\Pi)H^{L}\|_F\leq \rho^L\|(I-\Pi)X\|_F.
+\]
+\end{proposition}
+\begin{proof}
+Expand each column of $X$ in an orthonormal eigenbasis of $S$. Projection removes the eigenvalue-one coordinates; every remaining coordinate is multiplied by $\lambda^L$ with $|\lambda|\leq\rho$. Squaring and summing gives the result.
+\end{proof}
+
+The restriction on the remaining spectrum is essential. A connected loopless bipartite graph with at least one edge, equipped with the usual symmetric normalized adjacency, has eigenvalue $-1$, whose component does not contract. Moreover, a rank-one limit for a symmetrically normalized operator can be degree-scaled; it need not have identical rows. The proposition concerns pure linear diffusion, not arbitrary residual, nonlinear or attention networks.
+
+The nonlinear statement below is the bias-free setting of \citet[Theorem~1 and Corollary~2]{OonoSuzuki2020}. The following short proof explains the role of the nonnegative basis.
+
+\begin{proposition}[Bias-free nonlinear contraction]
+Let $S$ be symmetric and preserve a subspace $U$ with a nonnegative orthonormal basis. Write $Q$ for the matrix of basis vectors, $\Pi=QQ^\top$, and
+\[
+ \mathcal M=\{QA:A\in\mathbb R^{\dim U\times d}\},\qquad
+ D(X)=\|(I-\Pi)X\|_F,\qquad
+ \lambda=\|S|_{U^\perp}\|_2.
+\]
+Each layer applies $S$, ReLU, and then finitely many shared channel matrices $W_{\ell h}\in\mathbb R^{d\times d}$, each followed by ReLU, without biases. If $s_\ell=\prod_h\|W_{\ell h}\|_2$, then
+\[
+ D(X^{L})\leq \lambda^L\prod_{\ell=1}^{L}s_\ell\,D(X^0).
+\]
+In particular, $s=\sup_\ell s_\ell<\infty$ and $s\lambda<1$ imply exponential decay.
+\end{proposition}
+\begin{proof}
+Nonnegative orthogonal basis vectors have disjoint positive supports. Consequently,
+$\operatorname{ReLU}(QA)=Q\operatorname{ReLU}(A)$, and ReLU preserves $\mathcal M$. Its Frobenius nonexpansiveness, applied to $X$ and $\Pi X$, gives
+\[
+ D(\operatorname{ReLU}X)\leq
+ \|\operatorname{ReLU}X-\operatorname{ReLU}(\Pi X)\|_F\leq D(X).
+\]
+Right multiplication gives $D(XW)\leq\|W\|_2D(X)$. Symmetry and invariance of $U$ imply invariance of $U^\perp$, hence $D(SX)\leq\lambda D(X)$. Composition proves the estimate.
+\end{proof}
+
+The conclusion is decay of the orthogonal component. The component in $U$ may still vary with depth; convergence of the entire embedding, finite-depth rank loss and deterioration of predictions do not follow. A bias needs separate control: on an irregular connected graph $U$ can be spanned by the positive vector of square-root degrees, so a constant nodewise bias need not lie in $U$.
+
+\subsection{Communication bottlenecks}
+A finite-information formulation makes the assumptions behind over-squashing explicit. Fix an integer bit budget $B\in\mathbb N_0$. Let a nonempty finite family of upstream configurations $\mathcal P$ be encoded in a query-independent complete transcript $E(p)$ with at most $2^B$ possible values. Fix a nonempty common query set $\mathcal Q$. Suppose a fixed decoder must compute $F(p,q)$ exactly for every $(p,q)\in\mathcal P\times\mathcal Q$, with no other upstream-dependent input. Define
+\[
+ p\sim p'\quad\Longleftrightarrow\quad
+ F(p,q)=F(p',q)\text{ for every admissible }q.
+\]
+Equal transcripts force equivalent response functions. Therefore
+\begin{equation}
+ B\geq\left\lceil\log_2|\mathcal P/{\sim}|\right\rceil.
+ \label{eq:transcript-capacity}
+\end{equation}
+For the lookup task $F(\pi,q)=\pi(q)$ over all permutations of $N$ fixed keys and labels, there are $N!$ response functions. A single fixed query, or an encoder that receives the query, has a different information requirement. All time steps, bypasses and readout inputs must be included in the transcript. A fixed dimension over the reals imposes no finite bit budget by itself. A finite alphabet does; a positive separation requirement also bounds capacity on a bounded Euclidean range. On an unbounded line one can space arbitrarily many codewords farther apart than any fixed noise radius.
+
+The following count distinguishes trees modulo symmetry from trees with individually named query keys in the example of \citet[Sec.~5]{AlonYahav2021}. A complete rooted $a$-ary tree of depth $r$, with $a\geq2$, has
+\[
+ N=a^r,\qquad I=\frac{a^r-1}{a-1}
+\]
+leaves and internal vertices, respectively. Its root-preserving automorphism group has $(a!)^I$ elements. The action on assignments of $N$ distinct leaf labels is free, so the number of label-only orbits is $N!/(a!)^I$. The exponent counts internal vertices, not leaves minus one unless $a=2$. For one ternary branching there are $3!$ bijections and one orbit. If three leaves are fixed keys queried by name, all six assignments are task-distinct instead. The orbit count therefore cannot replace the count of lookup functions in Equation~\eqref{eq:transcript-capacity}.
+
+The counting bound is attained if the encoder and decoder may be arbitrary lookup tables: transmit the index of the response class and answer from its representative. This charges only the bits transmitted, not the storage or time of either table. What changes if the decoder may occasionally be wrong? The following example makes the price of a single bit exact.
+
+\begin{theorem}[One bit across a cut, with the query withheld]\label{thm:onebit-cut}
+Let $m\ge1$, let $X$ be uniform on $\{0,1\}^m$, and independently let $J$ be uniform on $\{1,\ldots,m\}$. An encoder sees $X$ but not $J$; a decoder sees its entire message of at most $2^B$ possible values and $J$, and predicts $X_J$. Write $d_H$ for Hamming distance (the number of unequal coordinates). For arbitrary encoding and decoding tables and integer $B\ge0$, the smallest average error probability is
+\[
+ e_B(m)=\frac{1}{m2^m}
+ \min_{\substack{\varnothing\ne C\subseteq\{0,1\}^m\\ |C|\le 2^B}}
+ \sum_{x\in\{0,1\}^m}\min_{c\in C}d_H(x,c).
+\]
+In particular, the classical one-bit random access bound is
+\begin{equation}
+ e_1(m)=\frac12-2^{-m}\binom{m-1}{\lfloor(m-1)/2\rfloor}.
+ \label{eq:onebit-cut}
+\end{equation}
+The sender attains it by sending the majority bit, breaking a tie either way; the receiver returns that bit. Private or shared random coins independent of $(X,J)$ do not improve this average error.
+\end{theorem}
+
+\begin{proof}
+A decoder specifies an entire response word $c$ for each message: its $j$th coordinate is the answer to query $j$. Given input $x$, the best message selects a nearest response word, so conditional error is its distance divided by $m$. Conversely, any such set $C$ defines this encoder and decoder. Conditioning on all random tapes gives a mixture of deterministic protocols; its mean error cannot beat their minimum.
+
+With two response words at distance $s$, the $m-s$ coordinates where they agree contribute $(m-s)/2$ expected errors whichever message is chosen. On the other $s$ coordinates, the two distances are $K$ and $s-K$ for $K\sim\mathrm{Binomial}(s,1/2)$. Thus the expected total number of errors is $(m-\mathbb E|S_s|)/2$, where $S_s$ is a sum of $s$ independent fair signs and $S_0=0$. Since $(|z+1|+|z-1|)/2\ge|z|$, this expression is smallest when $s=m$. Complementary response words $0^m,1^m$ realize that choice.
+
+For the value, put $k=\lfloor(m-1)/2\rfloor$. Symmetry gives $\mathbb E|S_m|=2^{1-m}\sum_{j=0}^k(m-2j)\binom mj$. The summand equals $m[\binom{m-1}j-\binom{m-1}{j-1}]$, with $\binom{m-1}{-1}=0$. Telescoping and dividing the error count by $m$ gives~\eqref{eq:onebit-cut}.
+\end{proof}
+
+This is the classical, deterministic average-error result of \citet[Theorem~2 and Eq.~(25)]{AmbainisEtAl2009RandomAccess}, written as a graph-cut calculation. For $m=3$, place three individually addressable binary measurements upstream. The strings $000$ and $111$ always decode correctly. Each of the six other strings has one minority coordinate, so the error is $6/(8\cdot3)=1/4$. Sending one preselected coordinate instead and guessing the others attains only $1/3$ error. With no transmitted bit, error is $1/2$; exact recovery of every coordinate requires all three bits. If the sender first learns $J$, it can reply with $X_J$ and incur zero error with one return bit. Feedback, paths bypassing the cut, or hidden state carried across additional rounds therefore change the model. Named coordinates are part of this task; an anonymous symmetric network need not implement the arbitrary lookup tables above.
+
+\subsection{Feature sensitivity on a fixed graph}
+Suppose that, for fixed edge attributes, messages and updates satisfy
+\begin{align*}
+ \|\phi_\ell(h_i,h_j)-\phi_\ell(\widetilde h_i,\widetilde h_j)\|
+ &\leq a_\ell\|h_i-\widetilde h_i\|+b_\ell\|h_j-\widetilde h_j\|,\\
+ \|\psi_\ell(h,z)-\psi_\ell(\widetilde h,\widetilde z)\|
+ &\leq c_\ell\|h-\widetilde h\|+e_\ell\|z-\widetilde z\|.
+\end{align*}
+For unnormalized sum aggregation, maximum incoming edge-instance degree $\Delta$, and $D_\ell=\max_i\|h_i^\ell-\widetilde h_i^\ell\|$, the triangle inequality gives
+\begin{equation}
+ D_{\ell+1}\leq
+ \bigl[c_\ell+e_\ell\Delta(a_\ell+b_\ell)\bigr]D_\ell.
+ \label{eq:fixedgraph-sensitivity}
+\end{equation}
+Under fixed nonempty neighborhoods, mean aggregation replaces $\Delta$ by one. Edge edits, refitted parameters and attention with data-dependent denominators require additional terms. The recurrence alone is not a useful robustness certificate unless the constants and the target's sensitivity are controlled.
+
+\subsection{Arithmetic, memory and sampling}
+For an edge-list implementation with $n$ vertices, $m$ computed edge instances, $R$ relations and message width $q_\ell$, let $C_{\phi,\ell}$ and $C_{\psi,\ell}$ bound the arithmetic costs of one message and one update. Dense initialization of relation-specific aggregates gives
+\begin{equation}
+ T_{\mathrm{MP}}=O\!\left(\sum_{\ell=0}^{L-1}
+ [nRq_\ell+m(C_{\phi,\ell}+q_\ell)+nC_{\psi,\ell}]\right).
+ \label{eq:mp-cost}
+\end{equation}
+This counts one message and accumulation per edge instance and one update per node in unit-cost scalar arithmetic. It is an implementation upper bound, not a lower bound on every equivalent computation. For a linear layer $SHW$, where $S$ is sparse and the channel widths are $d,d'$, reassociation gives $O(ndd'+m\min(d,d'))$ with conventional dense matrix multiplication. Reassociation cannot pass through an intervening nonlinearity.
+
+If all outer buffers are retained, messages, relation sums and adjacent node layers occupy $mq+nRq+nd+nd'$ scalar slots. Evaluator workspaces, graph storage, parameters, training activations and optimizer state require separate accounting. An entity table contributes $N_{\mathrm{ID}}d_b$ parameters. Linear optimizer storage is an assumption about the optimizer: a fully materialized dense preconditioner requires quadratic storage in the parameter count.
+
+With $B_s$ output-state occurrences and backward fanout caps $f_j$, a dependency forest has at most $B_s\prod_{a=1}^{j}f_a$ neighbor-only occurrences at depth $j$. If each update also retains one receiver-state child, the bound becomes $B_s\prod_{a=1}^{j}(1+f_a)$, before any merging between parents. The total includes the sum over depths. These bounds do not cover arbitrary recomputation of repeated expressions, nor does a vertex fanout cap parallel-edge messages without a multiplicity rule. Sharing samples may reduce cost but can change the estimator's law. Even unbiased aggregation does not imply an unbiased nonlinear prediction: if $\widehat\mu$ is uniform on $\{-1,1\}$, then $\mathbb E\widehat\mu=0$ while $\mathbb E\widehat\mu^2=1$.
+
+Learned graph construction can change the dominant cost. For finite real logits and exact arithmetic, every entry of a row softmax is positive. In particular, the Graph WaveNet construction
+\[
+ A=\operatorname{softmax}_{\mathrm{row}}
+ \bigl(\operatorname{ReLU}(B_1B_2^\top)\bigr)
+\]
+has $n^2$ positive entries when $B_1,B_2\in\mathbb R^{n\times d_b}$ \citep[Section~3.2, Equation~(5)]{WuEtAl2019}. Zero logits contribute $e^0=1$; they do not create sparsity. Conventional explicit construction costs $O(n^2d_b)$ and stores $\Theta(n^2)$ entries. This statement excludes masking, thresholding and numerical underflow. Dense support alone still gives no universal quadratic application cost: when all logits vanish, $AH=\mathbf1(\mathbf1^\top H/n)$ can be evaluated in $O(nd)$ without materializing $A$.
+
+\section{Representation, objectives and statistical risk}
+\label{sec:representation-risk}
+
+\subsection{When additional distinctions can improve prediction}
+Let $X$ lie in a standard Borel space, let $Y$ be scalar with $\mathbb E Y^2<\infty$, and fix a measurable representation $Z=\Phi(X)$ taking values in a standard Borel space. Write $m_Z=\mathbb E[Y\mid Z]$. For every measurable predictor $g(Z)$ of finite squared risk,
+\begin{equation}
+ \mathbb E(Y-g(Z))^2
+ =\mathbb E\operatorname{Var}(Y\mid Z)
+  +\mathbb E(m_Z-g(Z))^2.
+ \label{eq:risk-decomposition}
+\end{equation}
+Indeed, expanding the square leaves a cross term whose conditional expectation is zero. Consequently,
+\begin{equation}
+ R^*_{\Phi}:=\inf_{g\ \mathrm{measurable}}
+ \mathbb E(Y-g(\Phi(X)))^2
+ =\mathbb E\operatorname{Var}(Y\mid\Phi(X)).
+ \label{eq:representation-risk}
+\end{equation}
+If $\Phi_0=q\circ\Phi_1$ measurably, conditional-mean orthogonality gives
+\begin{equation}
+ R^*_{\Phi_0}-R^*_{\Phi_1}
+ =\mathbb E\left(
+ \mathbb E[Y\mid\Phi_1(X)]-\mathbb E[Y\mid\Phi_0(X)]
+ \right)^2\geq0.
+ \label{eq:refinement-risk}
+\end{equation}
+For a finite empirical population with uniform weights, group the records by
+their representation. If $I_z$ is a nonempty cell and $\bar y_z$ its mean,
+then the minimum empirical squared error over all heads is exactly
+$N^{-1}\sum_z\sum_{i\in I_z}(y_i-\bar y_z)^2$. This is an informative
+diagnostic for molecular representations: one must first fix atom and bond
+labels, duplicate handling, pH and measurement units. Observing zero within-cell
+variance in a sample is compatible with strictly positive conditional
+variance in the population.
+
+The additional distinctions matter precisely when they change the conditional mean on a set of positive probability. For an equally weighted pair with distinct targets $y_0,y_1$ and identical representations, the minimum risk is $(y_0-y_1)^2/4$. A separating representation removes this obstruction. Conversely, a constant target has zero optimal risk under any representation with a constant prediction head, even when one representation is strictly more discriminating than another.
+
+These identities concern unrestricted measurable predictors on one fixed population. A stronger architecture class need not make the representations of two fitted models nested. Nor do the identities guarantee that a finite neural head, a finite sample or an optimizer attains either infimum. Application examples must respect the task domain: an abstract pair of graphs with invented labels is not itself a solubility, traffic or recommendation lower bound.
+
+\subsection{How much accuracy can a stable decoder buy?}
+\label{sec:lipschitz-panel}
+Suppose two prediction targets differ by five units, but their graph representations are one unit apart. A decoder allowed to change by at most one unit cannot fit both: at least four units of discrepancy remain to be divided between the two errors. For a scalar decoder, the worst pair accounts for the entire obstruction. The reason is the order structure of the real line: all lower constraints can be combined by a maximum, and all upper constraints by a minimum. For bounded, single-valued labels on a metric space this is the fixed-slope uniform approximation result proved by \citet[Section~3, Lemma~3.1 and its proof]{delBarrio2020}. The finite-panel formulation below also allows different labels on observations at distance zero.
+
+Let $z_i=\Phi(x_i)$ be the representations of $N\ge1$ records, with real targets $y_i$. Equip the representation space $\mathcal Z$ with a finite-valued pseudometric $d$: it is symmetric and nonnegative, vanishes on the diagonal, and obeys the triangle inequality, but $d(z,z')=0$ need not imply $z=z'$. Identifying points at distance zero gives a metric quotient. A real $K$-Lipschitz decoder $g$, with $0\le K<\infty$, obeys $|g(z)-g(z')|\le Kd(z,z')$ and hence factors through this quotient. Thus $d$ specifies which changes are small, while $K$ specifies how much a prediction may change in response.
+
+\begin{theorem}[Sharp uniform error at a prescribed slope]
+\label{thm:panel-lipschitz}
+For the panel above, the minimum worst absolute error over \emph{all} real $K$-Lipschitz decoders on $\mathcal Z$ is
+\begin{equation}
+ e_K:=\min_{\operatorname{Lip}(g)\le K}\max_i|g(z_i)-y_i|
+    =\tfrac12\max_{i,j}\bigl(|y_i-y_j|-K d(z_i,z_j)\bigr).
+ \label{eq:panel-lipschitz}
+\end{equation}
+The diagonal pairs make the maximum nonnegative. More generally, for any tolerance $e\ge0$, put
+\[
+ a_e(z)=\max_i\{y_i-e-Kd(z,z_i)\},\qquad
+ b_e(z)=\min_i\{y_i+e+Kd(z,z_i)\}.
+\]
+If $e\ge e_K$, both $a_e$ and $b_e$ attain error at most $e$. They are the pointwise least and greatest feasible decoders, respectively.
+\end{theorem}
+\begin{proof}
+A decoder with error at most $e$ satisfies
+$|y_i-y_j|\le 2e+Kd(z_i,z_j)$ by the triangle inequality. Conversely suppose all these pairwise inequalities hold. For any $z$ and any $i,j$,
+\[
+ y_i-e-Kd(z,z_i)\le y_j+e+Kd(z,z_j),
+\]
+since $d(z_i,z_j)\le d(z_i,z)+d(z,z_j)$. Taking the maximum over $i$ and minimum over $j$ gives $a_e\le b_e$. Each defining cone is $K$-Lipschitz by the reverse triangle inequality; a finite maximum or minimum preserves this bound. At $z_i$ the self term gives $y_i-e\le a_e(z_i)\le b_e(z_i)\le y_i+e$. Thus both envelopes work on the entire space, including unobserved points. Conversely, the constraints on any feasible $g$ at $z_i$, propagated by its Lipschitz bound, give $a_e\le g\le b_e$. Taking $e$ to be the right-hand side of~\eqref{eq:panel-lipschitz} proves attainment and equality.
+\end{proof}
+These are the classical McShane--Whitney cones, here placed at the endpoints of the allowed label intervals. For comparison, \citet[Section~4.3]{KyngEtAl2015Lip} use the envelopes for fixed terminal values on a weighted graph and \emph{minimize the slope}. The finite-panel problem fixes the slope and minimizes error, so labels need not be compatible. A maximizing pair certifies that no smaller error works; an envelope certifies feasibility. Given the distances, scanning $N^2$ pairs suffices, and evaluating an envelope at one new point takes $N$ distance evaluations. This counts comparisons and scalar operations; graph-distance construction and numerical precision are separate costs. Its value at an unlabelled point need not predict the unknown target there.
+
+\begin{example}[A collision and a steep pair]
+Consider three graph records whose representation is the number of triangles: a four-vertex path, a six-cycle, and a triangle give $z=(0,0,1)$. Assign the illustrative targets $y=(0,2,5)$ and use $d(s,t)=|s-t|$. The first pair forces $e\ge1$ for every slope; the first and third force $e\ge(5-K)/2$. The remaining pair cannot give a larger bound. Thus $e_K=\max\{1,(5-K)/2\}$. At $K=1$, predictions $(2,2,3)$ attain error $2$. At $K=3$, $(1,1,4)$ attains error $1$. Larger slopes cannot separate the two triangle-free inputs: further improvement would require a change of representation. The labels here are synthetic, and the triangle-count representation was supplied, not learned.
+\end{example}
+
+Several boundary cases sharpen the interpretation. For $K=0$ the optimizer can be the midpoint of the entire target range, and $e_0=(\max_i y_i-\min_i y_i)/2$. For $K>0$, exact interpolation holds precisely when every pair obeys $|y_i-y_j|\le Kd(z_i,z_j)$, including zero-distance pairs. With no prescribed slope on a finite panel, the only unavoidable errors are within the zero-distance cells: their midranges attain half of the largest within-cell range. Indeed, the finitely many midrange values have a finite Lipschitz constant on the distinct quotient points and extend by the same envelopes. This is an extremal statement for unrestricted scalar heads, not a training or architectural realization theorem.
+
+For measured data the choice of loss matters. On the ESOL panel in Table~\ref{tab:esolfloor}, take the quotient by isomorphism of the specified attributed inputs and allow any decoder on that quotient. The maximum target gap across the thirteen repeated pairs is $1.03$ (records 234 and 277); all other cells are singletons. Hence the smallest possible \emph{maximum} absolute error on these 1,128 rows is exactly $0.515$ log units. The much smaller full-panel minimum RMSE of about $0.02278$ instead gives each row weight $1/1128$ in the squared loss. Neither number estimates error on unseen molecules.
+
+\subsection{Representability does not determine optimization}
+The elementary factorized model $F_{a,b}(x)=abx$, with one observation $x=y=1$, squared loss and no regularizer, has objective
+\[
+ f(a,b)=(ab-1)^2.
+\]
+It is nonconvex because $f(1,1)=f(-1,-1)=0<f(0,0)=1$. Its stationary points are $ab=1$ and $(0,0)$. The first set consists of global minima; the origin is a saddle since $f(s,s)<1<f(s,-s)$ for sufficiently small nonzero $s$. Exact simultaneous gradient descent started at the origin remains there for every finite sequence of step sizes. Thus a representable target and even the absence of nonglobal local minima do not give an unrestricted optimizer-success guarantee. This example does not imply that typical initializations fail, or that every GNN training objective is nonconvex.
+
+Fixing $b$ yields a convex quadratic in $a$. More generally, an affine prediction head in its trainable coefficients, a convex prediction loss, nonnegative observation weights and a convex regularizer on a convex domain give a convex objective. Fixed features alone do not ensure an affine parameterization or a successful solver.
+
+\subsection{Sampling laws, surrogate losses and ranking}
+Conditional on the observed training record, a pairwise recommendation objective can take the form
+\[
+ J_q(\theta)=\frac1{|P|}\sum_{r\in P}\sum_{j\in C_r}
+ q_r(j)\log(1+e^{-\Delta_{rj}(\theta)})
+ +\lambda\mathcal R(\theta),
+\]
+where $P$ and the comparison sets $C_r$ are nonempty and finite, and each $q_r$ is a probability mass function. This law is part of the objective. It differs from a computational proposal distribution, a checkpoint-selection rule, a future ranking metric and an operational utility.
+
+Changing the comparison law can change the optimum. In the unregularized example ($\lambda=0$), take a positive score of zero and comparison scores $\theta,-\theta$ drawn with probabilities $p,1-p$, respectively. Differentiation gives
+\[
+ J_p'(\theta)=\sigma(\theta)-(1-p),\qquad
+ J_p''(\theta)=\sigma(\theta)(1-\sigma(\theta))>0.
+\]
+For $0<p<1$, the minimizer is $\log((1-p)/p)$. In contrast, a fixed target law $\alpha$ can be evaluated under a proposal $r$ positive on its support using
+\[
+ \mathbb E_{t\sim r}\left[\frac{\alpha_t}{r_t}\ell_t(\theta)\right]
+ =\sum_t\alpha_t\ell_t(\theta).
+\]
+For fixed weights and differentiable losses, the same finite-sum identity gives an unbiased gradient. It says nothing about variance or convergence. If the target law itself depends on $\theta$, differentiation also produces $\sum_t\ell_t(\theta)\nabla\alpha_t(\theta)$.
+
+A lower pairwise loss need not improve future retrieval. Consider one known user, historical positive item $i$, future positive $p$, and eligible future candidates $\{p,a,b\}$, all known at the cutoff. Train with uniform comparisons against $p,a,b$ and no regularizer. Two scalar dot-product score configurations are
+\[
+\begin{array}{c|ccc}
+ &S_i=S_p&S_a&S_b\\\hline
+ A&0&-\log(3/2)&-\log(3/2)\\
+ B&0&\log(3/2)&-\log100
+\end{array}
+\]
+with $J(A)=\tfrac13\log(50/9)$ and $J(B)=\tfrac13\log(101/20)<J(A)$. Nevertheless, Recall@1 and binary NDCG@1 both fall from one to zero, without a top-rank tie. This finite example compares two score vectors and two time periods. A calibration theorem would instead compare risks in a specified population near a surrogate optimum; \citet{CalauzenesRanking2012}, for example, treat average precision, expected reciprocal rank and pairwise disagreement, not this Recall@1 calculation. A utility explicitly defined as the negative surrogate would coincide with it; the missing implication is an automatic identification of the application utility.
+
+Loss normalization and regularization must also agree. Replacing $L/W+\lambda R$ by $L+\lambda R$ without adjusting $\lambda$ generally changes the objective. LightGCN's full-triple sum \citep[Section~3.3, Equation~(15)]{HeEtAl2020} weights positives according to their numbers of eligible comparisons and is not automatically a uniform-positive, uniform-comparison expectation. Finally, an objective does not identify a returned optimizer: one gradient step of size $1/4$ on $(\theta-1)^2$ from zero gives loss $1/4$, not the minimum, while the scalar logistic loss has infimum zero but no finite minimizer.
+
+\subsection{The sampling unit is a mathematical assumption}
+Permuting the same observational units preserves product factorization of their joint law in both directions. Grouping coordinates into new units changes the question: if $U,V$ are independent fair bits, $(U,U)$ and $(V,V)$ are independent blocks, although the four scalar coordinates are not mutually independent. Reshaping a dataset supplies no evidence that its chosen units are independent. For independent fair bits $B_1,\ldots,B_N$, copying each bit $k$ times leaves the grand mean variance equal to $1/(4N)$, not $1/(4Nk)$. Copying one fair bit into sixteen losses gives
+\[
+ \Pr\{|\overline L-1/2|\geq1/4\}=1,
+\]
+whereas an incorrectly applied independent-loss bound would give $2e^{-2}<1$.
+
+For independent, not necessarily identically distributed variables $W_i\in[a_i,b_i]$ with deterministic finite bounds and $D=\sum_i(b_i-a_i)^2>0$, the fixed-variable bound for $\varepsilon>0$ is
+\[
+ \Pr\{|\overline W-\mathbb E\overline W|\geq\varepsilon\}
+ \leq2\exp(-2N^2\varepsilon^2/D).
+\]
+The centered log moment-generating function has second derivative equal to a tilted variance, bounded by $(b_i-a_i)^2/4$. Integrating twice, multiplying moment-generating functions by independence, and applying exponential Markov to each tail proves the inequality. This is not by itself a trained-predictor generalization theorem.
+
+Shared entity names or chronology alone establish neither independence nor dependence. Overlapping windows that retain a common nondegenerate random variable are dependent as whole observations: independence would make that variable independent of itself. Degenerate deterministic records need not be dependent. Likewise, independent draws of the next item for a fixed known user can be independent event records despite shared identifiers. A learning theorem must specify the joint law of the sample, observed context, algorithmic randomness and future target. Even i.i.d. sampling is insufficient without control of the learner: on $2N$ equiprobable inputs with zero labels, the rule predicting zero on observed inputs and one elsewhere has zero training loss but fresh-test squared risk at least $1/2$ after $N$ draws.
+
+\section{Generalization through graph structure}
+\label{sec:generalization}
+
+Let $\mathcal X$ be a graph, rooted-graph or rooted-pair space, let $\mathcal H$ be a hypothesis class, and let $Z=(X,Y)$ have a specified law $P$. For a loss $\ell$, write
+\[
+ R_P(h)=\mathbb E_P\ell(h,Z),\qquad
+ \widehat R_S(h)=\frac1N\sum_{i=1}^{N}\ell(h,Z_i).
+\]
+Three kinds of conclusion must be kept distinct:
+\begin{align*}
+ &\forall f\in C(\mathcal X)\ \forall\eta>0\ \exists h\in\mathcal H:
+       \|f-h\|_\infty<\eta, &&\text{approximation},\\
+ &\|h(x)-h(x')\|\leq C_h d(x,x'), &&\text{Lipschitz continuity},\\
+ &\Pr_S\{|R_P(h_S)-\widehat R_S(h_S)|\leq B\}\geq1-\delta,
+       &&\text{risk control}.
+\end{align*}
+Approximation does not specify an optimizer or sample size. Continuity does not ensure that nearby inputs have similar targets. A small generalization gap does not ensure small risk without a bound on training error. The following results connect graph structure to these questions through different mathematical objects.
+
+\subsection{Graph limits and quantitative similarity}
+B\"oker et al. study symmetric measurable graphons $W:[0,1]^2\to[0,1]$ and iterated degree measures \citep[Sections~2--5, pp.~5--9; Appendix~C.4, pp.~34--35]{BokerEtAl2023}. Their principal finite-graph architecture starts from constant features and uses graph-order normalization:
+\[
+ h_v^0=c,\qquad
+ h_v^t=\varphi_t\!\left(\frac1n\sum_{u\in N(v)}h_u^{t-1}\right),\qquad
+ F(G)=\psi\!\left(\frac1n\sum_vh_v^L\right).
+\]
+The maps are Lipschitz on the attainable compact domains. With $\mathcal M_0=\{1\}$ and $\mathcal M_{t+1}=\mathcal M_{\leq1}(\mathcal M_t)$, iterated degree measures encode neighborhoods, while $\nu_{W,L}\in\mathcal P(\mathcal M_L)$ records their distribution. This construction does not already cover arbitrary attributed, typed or temporal message passing; the feature extension in Section~5 is sketched separately.
+
+Their Lemma~3 bounds output variation by an iterated transport distance. The recursive constants include both Lipschitz factors and feature magnitudes:
+\[
+ |F(\mu)-F(\nu)|\leq C_{\varphi,\psi}\delta_{W,L}(\mu,\nu),\qquad
+ C_0=0,\quad
+ C_t=\operatorname{Lip}(\varphi_t)
+       (\|h^{t-1}\|_\infty+C_{t-1}).
+\]
+Slopes alone cannot control integration against unequal-mass measures. Theorem~4 gives uniform density of the corresponding scalar network functions in $C(\mathcal M_L)$ and $C(\mathcal P(\mathcal M_L))$. For fixed output dimension, let $\mathcal H_{L,C}$ denote the networks of depth at most $L$ whose continuity constant is at most $C$. The converse in Theorem~6 has the quantifier order
+\begin{gather*}
+ \forall\eta>0\quad\exists L\in\mathbb N,\ C,\alpha>0\quad\forall U,W:\\
+ \left[\ \forall F\in\mathcal H_{L,C},\quad
+ \|F(U)-F(W)\|_2\leq\alpha\ \right]
+ \Longrightarrow\delta_P(U,W)\leq\eta.
+\end{gather*}
+In this model the readout may be rescaled. One may therefore fix any cap $C_*>0$ in advance if the testing tolerance remains free. Given $L,C,\alpha$ at resolution $\eta$, put $s=\min(1,C_*/C)$. Replacing the readout $\psi$ by $s\psi$ sends every test $F$ of cap $C$ to $sF$ of cap $C_*$; agreement at tolerance $s\alpha$ for the latter class implies agreement at $\alpha$ for the former. This equivalence is specific to rescalable outputs and does not remove the depth or tolerance dependence. The results concern the stated graph-limit spaces and normalization.
+
+\subsection{Weisfeiler--Leman classes and shattering capacity}
+Morris et al. connect structural discrimination to VC dimension \citep[Propositions~3.1--3.2, Theorems~3.4 and~3.6; Appendices~E--F]{MorrisEtAl2023VC}. For simple undirected graphs with at most $n$ vertices and Boolean $d$-dimensional node features, let $q_{n,d,L}$ be the number of equivalence classes after $L$ rounds of $1$-WL. A binary labeling is realized when outputs on its negative examples are at most $1/3$ and those on positive examples are at least $2/3$ (their Eq.~(3)). With sufficiently wide update and readout networks, the shattering dimension in this convention satisfies
+\[
+ \operatorname{VCdim}(\mathrm{GNN}(L))=q_{n,d,L}.
+\]
+The upper bound follows immediately: a shattered set cannot contain two graphs in one WL class, because opposite labels on that pair would require distinguishing them. The equality does not apply to an arbitrary fixed-width implementation.
+
+For the more specific sum-aggregation perceptron class
+\[
+ h_v^t=\sigma_t\!\left(h_v^{t-1}W_1^t+
+       \sum_{u\in N(v)}h_u^{t-1}W_2^t+b_t\right),\qquad
+ F(G)=\sigma_{L+1}\!\left(\sum_vh_v^Lw+b\right),
+\]
+take width $d$, parameter count $P=d(2dL+L+1)+1$, fixed piecewise-polynomial activations with $p$ pieces and degree $a$, and at most $u$ stable WL colors per input graph. Theorem~3.6 gives
+\[
+ \operatorname{VCdim}\leq
+ \begin{cases}
+ O(P\log(puP)),&a=0,\\
+ O(LP\log(puP)),&a=1,\\
+ O(LP\log(puP)+L^2P\log a),&a>1.
+ \end{cases}
+\]
+Real node features are allowed in this upper bound. Theorem~3.4 concerns the authors' class $\mathrm{GNN}(d,L)$ on Boolean-feature graphs of unrestricted order. Its VC dimension is infinite for each $d,L\ge2$ when parameter precision is unrestricted. The lower-bound construction uses a particular family of simple GNNs (Proposition~3.5); it does not assert infinite capacity for every fixed choice of perceptron activation. The accompanying i.i.d. binary-classification guarantees do not directly cover regression, temporal prediction or a changing recommendation catalogue.
+
+\subsection{Margins and target geometry}
+For fixed vectors $z_i=\Phi(G_i)$ in a Euclidean space with two nonempty classes, use the Euclidean norm and define
+\[
+ \lambda(\Phi)=\frac12\operatorname{dist}
+ \left(\operatorname{conv}\{z_i:y_i=0\},
+       \operatorname{conv}\{z_i:y_i=1\}\right),
+ \qquad \|z_i-c\|\leq r.
+\]
+For positive-margin classification on fixed features, the scale $r^2/\lambda^2$ matters in addition to discrimination. Franks et al. study this geometry for WL and subgraph-augmented WL features \citep[Proposition~14, Theorem~17 and Appendix~B.7]{FranksEtAl2024}. Additional distinctions can shrink normalized separation; improvement requires a relation between within-class and between-class distances.
+
+The geometric mechanism follows from the elementary identity for the squared distance between two barycentres. It is independent of whether the coordinates were constructed by colour refinement. Let $z_i'$ be a second Euclidean embedding of the same finite labeled set (its dimension may differ), and set
+\[
+ \Delta_{ij}=\|z_i'-z_j'\|^2-\|z_i-z_j\|^2,\qquad
+ a=\min_{y_i\ne y_j}\Delta_{ij},\qquad
+ b=\max_{y_i=y_j}\Delta_{ij},
+\]
+including $i=j$, so $b\geq0$. For probability weights $s_i,t_j$ supported on the two classes,
+\begin{align*}
+ \left\|\sum_is_iz_i-\sum_jt_jz_j\right\|^2
+ ={}&\sum_{i,j}s_it_j\|z_i-z_j\|^2\\
+ &-\frac12\sum_{i,k}s_is_k\|z_i-z_k\|^2
+ -\frac12\sum_{j,k}t_jt_k\|z_j-z_k\|^2.
+\end{align*}
+Subtracting the two embeddings' expressions gives a lower bound $a-b$. Minimizing over the same weights proves
+\[
+ \lambda(\Phi')^2\geq\lambda(\Phi)^2+(a-b)/4.
+\]
+Thus $a>b$ increases the margin. Improvement of a radius--margin bound also requires control of the new radius, and data-dependent feature learning requires control of the embedding class.
+
+\subsection{Covering arguments for bounded loss}
+\emph{Covered Forest} uses distances adapted to aggregation and depth, followed by continuity and robust partitions of the loss space \citep[Sections~3--6]{VasileiouEtAl2024Forest}. Its Forest distance compares padded unrolling forests. Individual continuity and a common modulus for an entire class are different assumptions; quantitative bounds impose restrictions on graph order, degree and features. The regression treatment additionally controls the target and loss.
+
+An argument of the robustness type studied in \citet[Section~3, Theorem~3]{XuMannor2012Robust} makes the statistical requirements explicit. We use a fixed partition and a common modulus over the class, and keep the factor $1/2$ from centering a bounded loss. Suppose $Z_1,\ldots,Z_N$ are i.i.d., $g_h(z)=\ell(h,z)\in[0,M]$, and a sample-independent measurable partition has $K$ cells with representatives $c_k$. Assume
+\[
+ |g_h(z)-g_h(c_k)|\leq C\varepsilon
+ \quad\text{for every }z\text{ in cell }k\text{ and every }h\in\mathcal H.
+\]
+If $p_k$ and $\widehat p_k$ denote population and empirical cell masses, then, simultaneously for all $h$,
+\[
+ |R_P(h)-\widehat R_S(h)|
+ \leq2C\varepsilon+\frac M2\sum_k|p_k-\widehat p_k|.
+\]
+Indeed, replace the loss in each cell by its representative value under both measures, paying $2C\varepsilon$. Since $\sum_k(p_k-\widehat p_k)=0$, subtracting $M/2$ from every representative value does not change the remaining difference; each centered value has magnitude at most $M/2$. The factor is sharp for a two-cell loss taking values $0,M$. Write $V=\tfrac12\sum_k|p_k-\widehat p_k|$. Then $V=\max_A(p(A)-\widehat p(A))$ over unions of cells (take the positive coordinates). For each fixed union the empirical mass averages independent indicators. A one-sided Hoeffding bound and a union bound give $\Pr(V>t)\le 2^K e^{-2Nt^2}$. For fixed $\varepsilon$ and $0<\delta<1$ this yields
+\begin{equation}
+ |R_P(h_S)-\widehat R_S(h_S)|
+ \leq2C\varepsilon+
+ M\sqrt{\frac{K\log2+\log(1/\delta)}{2N}}
+ \label{eq:partition-generalization}
+\end{equation}
+with probability at least $1-\delta$, including a sample-dependent $h_S$ from the uniformly controlled class. A sample-adaptive cover or post-selected radius needs another argument. Separating classification labels is a sufficient partition construction; uniform loss variation is the actual condition. For regression, target-space covering and bounded loss matter. Compactness alone does not provide a useful numerical value of $K$.
+
+\subsection{Dependent observations and transductive stability}
+Vasileiou, Stoll and Morris extend robustness arguments to node and link prediction using generalized message passing and unrolling distances \citep[Sections~2.1--2.2 and~4--6]{VasileiouEtAl2025Node}. For identically distributed observations with a valid dependency graph $D$, bounded loss $[0,M]$ and $(K,\tau)$-uniform robustness, their Theorem~6 states, with probability at least $1-\delta$,
+\[
+ |R_P(h_S)-\widehat R_S(h_S)|\leq\tau+
+ M\sqrt{\frac{\chi(D)[2(K+1)\log2+2\log(1/\delta)]}{N}}.
+\]
+Here $D$ describes statistical dependence, not message-passing adjacency. Independent blocks can be represented by a union of cliques, whose chromatic number is the largest block size. Pairwise independence alone does not establish the required dependency-graph condition.
+
+Now fix a finite population of $m+u$ labeled examples. Select $m\ge1$ uniformly without replacement for training and use the other $u\ge1$ for testing. Both risks, $R_m$ and $R_u$, evaluate the \emph{same} fitted predictor. Suppose the loss lies in $[0,M]$ and there is a partition into $K\ge1$ cells, fixed before the split, such that every possible fitted loss has oscillation at most $\tau\ge0$ in each cell. This is the relevant content of Definition~2 of \citet{VasileiouEtAl2025Node}. The partition may describe the fixed labeled population; its existence does not make the test labels available to the learner.
+
+Let $p_m,p_u,p$ be the training, test and population vectors of cell proportions, and put $V=\tfrac12\|p_m-p_u\|_1$. A coupling of the training and test empirical measures can match mass $\sum_k\min(p_{m,k},p_{u,k})=1-V$ within common cells. Pair the residual mass arbitrarily. For the realized predictor the matched losses differ by at most $\tau$ and the rest by at most $M$. Thus $|R_m-R_u|\le (1-V)\min(\tau,M)+MV\le\tau+MV$, even though the predictor depends on the split.
+
+For a uniform subset of size $r$, write $\widehat p$ for its cell frequencies. On any fixed union $A$ of cells, $\widehat p(A)$ is a mean of $r$ binary entries drawn without replacement. Its one-sided tail satisfies $\Pr\{p(A)-\widehat p(A)>t\}\le e^{-2rt^2}$ for $t>0$. Indeed, for real $s$, the moment generating function of the sum is the mean of all products of $r$ distinct entries from the list $a_i=\exp(s\mathbf{1}_{\{i\in A\}})$. This is at most $(\sum_i a_i/(m+u))^r$: averaging two entries at fixed sum preserves the contribution from products containing at most one of them and does not decrease the contribution from products containing both. Repeatedly averaging the largest and smallest entries converges to the constant list. Centering therefore bounds the moment generating function by that for $r$ independent Bernoulli draws of the same mean, to which the preceding Hoeffding calculation applies. Now $\tfrac12\|\widehat p-p\|_1=\max_A(p(A)-\widehat p(A))$. Take a union bound over at most $2^K$ such unions for each of the two subsets, then use the triangle inequality for $V$. With probability at least $1-\delta$, $0<\delta<1$,
+\[
+ |R_m-R_u|\le\tau+
+ M\bigl(m^{-1/2}+u^{-1/2}\bigr)
+ \sqrt{\frac{(K+1)\log 2+\log(1/\delta)}{2}}.
+\]
+This argument requires neither independence between the subsets nor stability under a swap. It implies the weaker high-probability conclusion of Theorem~8 in arXiv:2507.00927v3 under that theorem's fixed-partition assumptions. Choosing the cells after the split would invalidate the argument. For example, on $32$ distinct, zero-labeled inputs let a predictor take value zero on the $16$ training examples and one on the rest. Under absolute loss the two post-selected cells have zero oscillation, yet the gap is always one. With $K=2$, $\tau=0$, $M=1$ and $\delta=1/4$, the proposed right side would be $\tfrac12\sqrt{5\log(2)/2}<1$.
+
+The expected-gap claim in Appendix~I.2, Lemma~31 of that version is different. Its printed Lipschitz premise compares two inputs under one fitted model; its proof compares two fitted models at one input. For two nodes with labels $0,1$, train on one chosen uniformly and predict its label $b$ everywhere. This symmetric learner has prediction swap stability $\beta=1$. Use $\ell(b,y)=1+2|b-y|$ on binary predictions. Within each fitted model and at fixed $y$, all node comparisons have zero difference, so the printed premise holds with $L_\ell=1$. Yet $R_m=1$ and $R_u=3$ on both splits, contradicting $|\mathbb E R_m-\mathbb E R_u|\le L_\ell\beta$. A Lipschitz condition on the loss across predictions at a fixed example repairs this swap step; the loss above then has constant two.
+
+A separate step in the proof of Theorem~33 (the appendix restatement of Theorem~8) tries to control the fluctuation of each fitted risk by within-cell variation and cell counts. With two nodes, train on one and let $b$ indicate whether a distinguished node was selected. Predict $b$ at both nodes and take loss $1+b$. A single cell has fixed counts and zero oscillation; both risks fluctuate by $1/2$ about their expectation, although their difference is always zero. The direct comparison above controls precisely this difference.
+
+The graph specializations in the cited work further assume bounded weight norms, Lipschitz layer maps and sub-sum pooling; mean and attention pooling are outside that specialization. A uniform split of a fixed population is not a model of chronological forecasting. Nor does an i.i.d. graph-regression bound establish performance under scaffold or assay shift.
+
+\subsection{Prediction and intervention}
+Even the complete observational law need not identify operational benefit. Let $U$ be a fair bit and let $N\sim\operatorname{Bernoulli}(\varepsilon)$ be independent, with $0<\varepsilon<1/2$. Observe $A=U$. The structural models
+\[
+ Y=A\mathbin{\mathrm{xor}}N
+ \qquad\text{and}\qquad
+ Y=U\mathbin{\mathrm{xor}}N
+\]
+have the same observed distribution: $P(A=a,Y=a)=(1-\varepsilon)/2$ and $P(A=a,Y\ne a)=\varepsilon/2$. Yet the effects on $\mathbb E Y$ of setting $A$ from zero to one are $1-2\varepsilon$ and zero, respectively. Predictive accuracy cannot identify that effect across this model class.
+
+Identification becomes possible under additional assumptions. For a well-defined intervention $a$ with integrable outcome, consistency, conditional exchangeability given $C$ and positivity for $a$ in the target covariate population give
+\[
+ \mathbb E[Y(a)]
+ =\mathbb E_C\mathbb E[Y(a)\mid A=a,C]
+ =\mathbb E_C\mathbb E[Y\mid A=a,C].
+\]
+The target population, interference structure and intervention costs remain part of the application. A computational graph is not automatically a causal graph. For traffic forecasting, recommendation and molecular screening, this distinction separates prediction guarantees from claims about the decisions made using those predictions.

@@ -1,0 +1,192 @@
+\section{Application semantics and the interpretation of evidence}\label{sec:applications}
+The prediction problem determines the interpretation of the mathematical framework. A road graph describes relationships among locations, an interaction graph records behavior, and a molecular graph describes the object whose property is predicted. These differences determine the admissible inputs, the output action, and the population to which a result can apply. Published experiments provide useful checks on architectural choices, but cannot replace these specifications.
+
+\subsection{Road-sensor speed forecasting}\label{sec:traffic}
+A speed forecast is indexed by a forecast origin, a sensor, and a horizon. Its information set includes the histories and fitted state available at that origin. Withholding neighboring histories changes which observations are supplied; the architecture can remain fixed. For example, feed the same two-input rule $f(u,v)=u+v$ either $(u,v)$ or $(u,0)$. This masks the second channel without changing a parameter. Likewise, a graph computed deterministically from the admissible training data supplies no observation beyond those data.
+
+Let $Y$ be a future speed with finite second moment, $U$ the histories and fixed covariates at the target sensor, and $V$ the additional histories admissible at upstream sensors. The best possible population squared-error reduction from observing $V$ in addition to $U$ is
+\[
+ \mathbb{E}\big[\big(\mathbb{E}[Y\mid U,V]-\mathbb{E}[Y\mid U]\big)^2\big].
+\]
+This follows by projecting first onto functions of $(U,V)$ and then onto functions of $U$. If $Y=V+\epsilon$ with $U,V,\epsilon$ independent, centred and square-integrable, the reduction equals $\operatorname{Var}(V)$. An upstream graph convolution could realize the copy in this example, but so could a multivariate linear model. To test the road operator, compare both models with access to $(U,V)$ and a third with access to $U$ alone. Even a perfect evaluation of the first versus the third does not identify an architectural gain.
+
+DCRNN combines directed diffusion with recurrent forecasting, whereas Graph WaveNet combines diffusion, learned adjacency, and dilated temporal convolutions \citep[Sections 2.2--2.3]{LiEtAl2018DCRNN}\citep[Sections 3.2--3.4]{WuEtAl2019}. Their graph operations encode distinct choices about spatial propagation; their temporal operations determine how past observations enter the forecast. STID provides a useful contrasting control: its equations combine each sensor's own history with learned sensor and calendar identities. STAEformer instead applies temporal and spatial attention to multivariate histories \citep[Section 3, equations 1--4]{ShaoEtAl2022STID}\citep[Sections 3.1--3.2]{LiuEtAl2023STAEformer}. STID shows what a model can do with local histories and identities. To isolate graph computation, compare a graph operator with an alternative that receives the same histories, identifiers and graph information, under matched training and evaluation conditions.
+
+\begin{longtable}{L{.17\linewidth}L{.35\linewidth}L{.40\linewidth}}
+\caption{Representative forecasting architectures and the distinctions needed to compare them.}\label{tab:traffic}\\
+\toprule Method & Architectural choice & Interpretation of the comparison \\\midrule\endfirsthead
+\toprule Method & Architectural choice & Interpretation of the comparison \\\midrule\endhead
+DCRNN & Directed diffusion and recurrent encoder--decoder. & A historical graph baseline; published comparisons concern its specified data and contemporaneous alternatives. \citep{LiEtAl2018DCRNN}\\
+STGCN & A spatial graph convolution between two gated temporal convolutions. & An alternative to DCRNN that changes both the temporal and spatial operators; their comparison does not isolate recurrence. \citep[Section 3, Fig.~2]{YuEtAl2018STGCN}\\
+Graph WaveNet & Learned adjacency and dilated temporal convolutions. & Graph estimation and temporal modeling both contribute to the predictor. \citep{WuEtAl2019}\\
+STID & Local-history residual MLP with sensor and time identities. & A diagnostic control with different access to live spatial information. \citep{ShaoEtAl2022STID}\\
+STAEformer & Temporal and spatial attention with adaptive embeddings. & A multivariate alternative to explicit graph propagation. \citep{LiuEtAl2023STAEformer}\\
+STEP & Pretrained temporal encoder, learned graph, and Graph WaveNet backbone. & Longer histories and pretraining must be distinguished from architectural changes. \citep{ShaoEtAl2022Pretraining}\\
+TESTAM & Routing among temporal, static-graph, and dynamic-graph experts. & Expert specialization changes the computational model; baseline provenance still matters. \citep{LeeKo2024}\\
+TESTAM+ & Additional topology/similarity expert and expert selection. & A discrepancy in the reported TESTAM baseline prevents a direct cross-paper comparison. \citep{GuettalaEtAl2025}\\
+GC-MoE & Graph-conditioned routing over frozen experts. & Trainable router size differs from the size and cost of the complete predictor. \citep{GhaffariEtAl2026}\\
+\bottomrule
+\end{longtable}
+
+One can trace a baseline score to a particular implementation. On METR-LA at 60 minutes, \citet[Table~2]{LiEtAl2018DCRNN} report MAE 3.60 for DCRNN and 3.81 for GCRNN. That comparison changes both the diffusion operator and the symmetrization of the road graph. The authors' repository gives 3.56 for DCRNN after a bug fix; it is an updated implementation result, not a paired remeasurement of the table.\footnote{\href{https://github.com/liyaguang/DCRNN}{DCRNN}, README, section on metrics for different horizons and datasets, names change \texttt{2e4b8c8}.} A replication should choose one artifact and preserve the windows, target mask and horizon as well as the name of the model.
+
+Several published comparisons illustrate the importance of these distinctions. STEP uses a week of history for METR-LA and PEMS-BAY, so a comparison with systems using one hour of history does not isolate an architectural effect \citep[Section 4.1, Implementation]{ShaoEtAl2022Pretraining}. TESTAM+ reports TESTAM MAE values of 3.14 and 1.72 for the 60-minute METR-LA and PEMS-BAY forecasts, whereas original TESTAM Table~1 gives 3.36 and 1.85 at that endpoint \citep[Table 1]{GuettalaEtAl2025}\citep[Table 1]{LeeKo2024}. The discrepancy requires clarification of the underlying protocol or artifacts; it does not determine which implementation is correct.
+
+GC-MoE averages errors over twelve horizons. On METR-LA its reported MAE is 3.043, compared with 3.046 for uniform averaging of the same experts, while its RMSE is 6.007, compared with 5.980. The router has lower MAE but higher RMSE in that table. On PEMS04 the authors report approximately 17,000 trainable router parameters and about 1.521 million total parameters. The smaller count measures adaptation size; neither count measures end-to-end latency \citep[Sections V--VI, Tables II and V]{GhaffariEtAl2026}.
+
+BasicTS+ reduces some implementation differences by reporting benchmark executions, grid tuning from public settings, and training time per epoch. It also permits batch-size reductions after memory exhaustion \citep[Sections VI-A3--4 and Table V]{ShaoEtAl2024Benchmark}. Such a framework improves comparability without establishing equal total search expenditure or online latency. For forecasting, a defensible comparison therefore separates spatial information, history length, graph construction, temporal architecture, and complete computational cost. None of the predictive comparisons above by itself establishes reduced congestion or improved transport service.
+
+\subsection{Future recommendation for known users and items}\label{sec:recommendation}
+For the future top-$K$ task studied here, fix a prediction time, the users and items known at that time, an eligible catalogue, a future target window, and a policy for previously seen items. Each origin in a rolling evaluation has its own cutoff, shared across users. The interaction graph reflects behavior under historical exposure. Predicting recorded future positives is consequently different from estimating unobserved preference or the causal utility of a changed recommendation policy. Matrix models, item-neighborhood methods, and non-neural graph filters also exploit relational structure.
+
+LightGCN provides a particularly transparent link between the mathematical formulation and the task: linear normalized propagation acts on entity embeddings, layer states are combined, and inner products generate user--item scores \citep[Section 3.1]{HeEtAl2020}. Its original NGCF comparison uses supplied holdouts, including a revised Yelp split that removes cold test items \citep[Section 4.1 and Table 3]{HeEtAl2020}. These results do not automatically describe globally chronological evaluation. EASE is a regularized item--item linear model, but much of its original evaluation holds out users and therefore addresses a different population from future ranking for known users \citep[Sections 2--3 and 5.1]{Steck2019}.
+
+\begin{longtable}{L{.17\linewidth}L{.35\linewidth}L{.40\linewidth}}
+\caption{Representative recommendation mechanisms and their evaluation requirements.}\label{tab:recommendation}\\
+\toprule Method & Mechanism & Comparison requirement \\\midrule\endfirsthead
+\toprule Method & Mechanism & Comparison requirement \\\midrule\endhead
+Popularity, ItemKNN, SLIM, MF-BPR & Frequency, item neighborhoods, sparse linear models, and matrix factorization. & Tune these controls under a declared budget using the same cohort and candidate policy. \citep{FerrariDacremaEtAl2025}\\
+LightGCN & Linear graph propagation of identity embeddings. & Fix the chronological split, catalogue, and treatment of cold entities. \citep{HeEtAl2020}\\
+EASE & Regularized zero-diagonal item--item linear model. & Refit under the intended known-user protocol rather than transfer a user-disjoint score. \citep{Steck2019}\\
+PGTR & Local GCN, global attention, and positional encodings. & Distinguish attention from accompanying loss changes. \citep{ChenEtAl2024Recommendation}\\
+HCCF & Learned hyperedges and local/global contrastive views. & Specify hypergraph construction and the holdout protocol; hyperedges alone imply no particular WL guarantee. \citep{XiaEtAl2022}\\
+GraphPro & Temporal pretraining, graph prompts, and updating. & Separate offline temporal retrieval from intervention-based click-through evaluation. \citep{YangEtAl2024GraphPro}\\
+SGFCF & Generalized normalization and spectral filtering. & Count spectral preprocessing and tuning even without neural training. \citep{PengEtAl2024}\\
+A-PDCL & Popularity-weighted contrastive learning with adaptive strength. & Check temporal eligibility and cold items within its global-time, full-ranking protocol. \citep{ZhangEtAl2026Popularity}\\
+\bottomrule
+\end{longtable}
+
+On the revised Yelp2018 holdout, the three-layer LightGCN and NGCF have source-reported NDCG@20 of 0.0525 and 0.0477, respectively \citep[Section 4.1, Table~3]{HeEtAl2020}. The metric is computed over all eligible items in that experiment. Neither this difference nor a ranking against untuned linear controls answers how well these methods rank at a future global time. The reproduction study of \citet{FerrariDacremaEtAl2019} illustrates why item-neighbourhood and linear controls deserve their own hyperparameter searches.
+
+Ferrari Dacrema and colleagues distinguish reproduction with original settings from independent hyperparameter retuning. Their latter comparison uses NDCG@20, a fourteen-day search cap, and a target of fifty trials, although completed trials and memory feasibility vary across methods. Retuning narrows some reported gaps; neural methods retain favorable results on Yelp2018, while simpler controls remain competitive elsewhere \citep[Section 3.10 and Tables 11--12]{FerrariDacremaEtAl2025}. The evidence supports protocol-dependent judgments rather than a stable ranking of architectural names. Similarly, PGTR's experiments change both global communication and aspects of the loss, preventing attribution of the entire improvement to attention \citep[Section 3.2 and Table 3]{ChenEtAl2024Recommendation}. SGFCF's density experiments show changes in the relative behavior of trained and non-parametric methods under their own random-validation and @10 protocol \citep[Sections 5.1--5.2]{PengEtAl2024}.
+
+Chronology is a property of the complete data construction. Ji et al. exhibit cases in which per-user holdouts allow other users' future interactions to enter training \citep[Section 2.2, Figure 5]{JiEtAl2023}. A-PDCL instead sorts interactions globally and uses an 80/10/10 partition with full-catalogue evaluation excluding training history. It also reports zero-training-degree items and a separate warm-start diagnostic. These details are relevant to the intended temporal task, but catalogue availability, the known-user restriction, and immutable split artifacts remain to be established \citep[Section 4.1 and Data Availability]{ZhangEtAl2026Popularity}.
+
+The candidate set is equally consequential. Krichene and Rendle show that sampled-candidate metrics can reverse method order relative to exact metrics, even in expectation, under their analyzed setting \citep[Abstract and Section 1]{KricheneRendle2021}. Sampled and full-catalogue evaluation therefore require separate interpretation rather than an unqualified comparison of similarly named metrics.
+
+For a concrete calculation, consider one held-out positive and $M-1$ eligible negatives, with distinct scores and true full-catalogue rank $r$. Draw $m\in\{0,\ldots,M-1\}$ negatives uniformly without replacement. The number $J$ of sampled negatives ahead of the positive is hypergeometric:
+\[
+ \Pr(J=j)=\frac{\binom{r-1}{j}\binom{M-r}{m-j}}{\binom{M-1}{m}}.
+\]
+The support is $\max(0,m-M+r)\le j\le\min(m,r-1)$. With $M=101$, $r=11$ and $m=9$, sampled hit@1 has expectation $\binom{90}{9}/\binom{100}{9}$, whereas exact hit@1 is zero. Production exposure, a sampled candidate list and full-catalogue retrieval thus require three different evaluation designs.
+
+GraphPro also reports a five-day click-through-rate A/B test on an unnamed platform \citep[Section 4.5]{YangEtAl2024GraphPro}. This is historical intervention evidence for that implementation and endpoint, distinct from its offline temporal protocol. It neither establishes a result for the specified top-$K$ retrieval problem nor demonstrates present deployment. Its value is precisely that it addresses a different question from retrospective ranking accuracy.
+
+\subsection{Aqueous solubility from molecular structure}\label{sec:molecular}
+A molecular graph represents the object to be predicted rather than a relational context shared by all predictions. Solubility regression therefore requires a precise molecular identity and assay endpoint. Units, pH, temperature, salt handling, duplicate structures, and conflicting measurements affect the target. Random, scaffold, cluster, and temporal partitions select different test populations; none guarantees prospective validity solely by its name.
+
+ESOL is a small benchmark drawn from Delaney's solubility work \citep{Delaney2004}. The original MoleculeNet benchmark describes 1,128 rows, two-dimensional structures and a random split for this task \citep[dataset table and ESOL subsection]{WuEtAl2018MoleculeNet}; the DeepChem 2.8.0 loader instead recommends a scaffold split.\footnote{\href{https://deepchem.readthedocs.io/en/2.8.0/api_reference/moleculenet.html}{DeepChem, MoleculeNet, Delaney Datasets}.} A software default and the original experimental protocol may therefore disagree. AqSolDB is a separate curated collection assembled from nine source datasets \citep{SorkunEtAl2019AqSol}; sharing a target name does not identify a common assay or split.
+
+D-MPNN propagates directed-bond states before graph-level prediction. Its base model, descriptor-enhanced version, tuned version, and ensemble are distinct predictors. The descriptor extension adds 200 RDKit features with normalization fitted using a separate molecular sample \citep[Sections 3.2--3.6]{YangEtAl2019}. Fixed fingerprints and descriptors also encode atom--bond structure. The substantive comparison is therefore between representations and learning procedures under specified data access, rather than between graph information and its absence.
+
+\begin{longtable}{L{.18\linewidth}L{.34\linewidth}L{.40\linewidth}}
+\caption{Molecular prediction mechanisms and changes to the input or target regime.}\label{tab:molecular}\\
+\toprule Method & Representation or architecture & Scope of the comparison \\\midrule\endfirsthead
+\toprule Method & Representation or architecture & Scope of the comparison \\\midrule\endhead
+Fingerprints and descriptors & Fixed structural features with random forests or feedforward networks. & Strong controls whose feature and normalization provenance must be specified. \citep{YangEtAl2019}\\
+D-MPNN & Directed-bond messages and graph readout. & Distinguish extra features, tuning, and ensembling from the base architecture. \citep{YangEtAl2019}\\
+Path MPNN & Length-two path/substructure messages for ESOL. & Longer paths do not by themselves establish a general $k$-WL characterization; uncertainty terminology is inconsistent in the source. \citep{FlamShepherdEtAl2021}\\
+GROVER & Pretrained message-passing transformer. & Uses a large external corpus before 2D downstream inference. \citep{RongEtAl2020}\\
+MolCLR & Contrastive graph augmentations with GCN/GIN encoders. & PubChem pretraining changes the learning information. \citep{WangEtAl2022MolCLR}\\
+Multi-task graph transformer & Local graph computation and global attention. & Derived intrinsic solubility and auxiliary assays differ from its separate single-task ESOL comparison. \citep{ZhaoEtAl2025}\\
+DISSOLVR, Regime I & CatBoost on fixed molecular descriptors. & A 2D descriptor control, distinct from the multi-solvent Interaction Block. \citep{RamaniEtAl2026}\\
+Solvaformer & Geometric encoders and intermolecular attention. & Each example pairs a solute with one solvent; the solvent varies across records. Temperature and geometric or quantum-derived features extend the input beyond a 2D aqueous graph. \citep[Sections 1.5 and 2.1]{BroadbentEtAl2025}\\
+\bottomrule
+\end{longtable}
+
+Pretraining alters the information used to construct the predictor. GROVER samples eleven million molecules from ZINC15 and ChEMBL, reserving ten percent for pretraining validation; MolCLR uses approximately ten million PubChem molecules \citep[Section 5]{RongEtAl2020}\citep[Figure 1 and molecular-representation methods]{WangEtAl2022MolCLR}. Their results do not isolate gains obtainable from the downstream training set alone. Favorable outcomes are not uniform: MolCLR's Table~2 reports ESOL mean RMSE 1.11 for its GIN variant, compared with 0.98 for D-MPNN and 1.07 for random forests within that table \citep[Table 2]{WangEtAl2022MolCLR}.
+
+External tests can also change the conclusion. Zhao et al.'s multi-task graph transformer has reported RMSE 1.09 on a filtered external SC2 set of 79 molecules, compared with 0.76 for random forests. In a separate single-task ESOL comparison over five splits of 1,115 deduplicated compounds, both models have rounded mean RMSE 0.60, with standard deviations 0.02 and 0.04 \citep[External test sets]{ZhaoEtAl2025}. The equal means are a descriptive tie, not proof of statistical equivalence. The external reversal limits inference from internal performance without identifying whether assay, population, or representation shift caused it.
+
+DISSOLVR supplies a parallel qualification for a descriptor model. Its first regime uses CatBoost on 176 fixed descriptors; the reported SC2 RMSE is 0.9012, compared with 0.8784 for random forests, although its ESOL mean is lower than the listed LightGBM mean \citep[Section 3.1, Table 2(a), Appendix G.2]{RamaniEtAl2026}. This SC2 protocol differs from Zhao et al.'s filtered test and does not permit a direct comparison between the two papers' scores. External qualification is necessary for strong fixed representations as well as learned ones.
+
+Higher structural expressivity does not settle the predictive or computational comparison. On AQSOL, GatedGCN-E-PE (101,641 parameters) has reported test MAE $0.996\pm0.008$ and training time 5.70 seconds per epoch. For 3WLGNN-E (99,758 parameters) the corresponding figures are $1.052\pm0.034$ and 140.43 seconds. Several other higher-order configurations diverge. The authors use four seeds, a specified scaffold split, and positional encodings for GatedGCN-E-PE \citep[Appendix C.2, Table 4, printed pp. 25--26]{DwivediEtAl2023}. These results do not identify expressivity as the sole cause of a difference, nor do they compare against a strong fingerprint model absent from that table. The table compares fitted models; a result about the functions an architecture can express would answer a different question.
+
+The molecular survey-benchmark of Li et al. further distinguishes borrowed classification ROC-AUC results from its own temporally split ADME experiments. The latter use a pH 6.8 solubility endpoint and Pearson correlation \citep[Section 6.4, Tables 3--5]{LiEtAl2026Molecular}. Since task, data, metric, and experimental provenance differ together, these tables cannot isolate the effect of the split alone.
+
+\subsection{How much label variation survives color refinement on ESOL?}\label{sec:esol-floor}
+
+For one concrete instance of the representation-risk decomposition, take the uniform distribution on the 1,128 rows of DeepChem's processed ESOL file. The target $y_i$ is the measured log molar solubility; the calculated ESOL value and compound name are never input features. We used RDKit 2026.09.3 with its default SMILES sanitization to parse each supplied string, without generating conformers, adding hydrogens, encoding stereochemistry explicitly, removing salts or merging rows. Initial atom colors are triples of atomic number, formal charge and aromaticity. Each undirected bond carries its RDKit bond type. This defines the graph available to a predictor; it need not encode all differences between chemical substances.
+
+Refine all 14,991 atoms on the disjoint union, using a common injective dictionary for signatures. At each round replace the atom color by an encoding of its previous color and the multiset of (bond type, neighbor color) pairs. Two graph records belong to the same cell of $\mathcal P_t$ when their multisets of atom colors at round $t$ coincide. For functions $f$ constant on these cells, the minimum \emph{empirical} mean squared error is
+\[
+  L_t^*=\min_f\frac1N\sum_{i=1}^N (y_i-f(i))^2
+       =\frac1N\sum_{B\in\mathcal P_t}\sum_{i\in B}(y_i-\bar y_B)^2.
+\]
+Indeed, replacing $\bar y_B$ by $a$ adds $|B|(a-\bar y_B)^2$ to the squared loss in that cell. Because each new color records the old one, the partitions refine and $L_t^*$ cannot increase. The formula bounds from below the empirical error of deterministic $t$-layer message passing with just these labels, shared multiset updates and an invariant multiset readout. Unrestricted cell lookup attains the bound on this file; a particular trained network need not do so.
+
+\begin{table}[htbp]\centering
+\caption{Full-file ESOL representation floor. Tied rows are all rows in nonsingleton cells. RMSEs are square roots of exact rational mean squared errors.}\label{tab:esolfloor}
+\begin{tabular}{rrrrr}\toprule
+Rounds & Atom colors & Graph cells & Tied rows & Minimum RMSE\\\midrule
+0  & 16     & 654   & 641 & 0.29720\\
+1  & 307    & 957   & 277 & 0.13747\\
+2  & 2,188  & 1,113 & 30  & 0.03309\\
+3  & 5,328  & 1,115 & 26  & 0.02278\\
+23 (stable) & 12,083 & 1,115 & 26 & 0.02278\\\bottomrule
+\end{tabular}
+\end{table}
+
+Most of the reduction occurs in the first two rounds (Table~\ref{tab:esolfloor}). At round three, 1,102 cells are singletons and thirteen are pairs. Every tied pair admits an explicit isomorphism between its two attributed input graphs: the program supplies an atom permutation and verifies all atom labels, bond labels and nonedges. Thus on \emph{these rows and these attributes} the three-round partition already coincides with the partition by attributed-graph isomorphism, although atom colors continue to refine until round 23. The residual minimum MSE, $6099/11750000$, cannot be reduced even by an unrestricted isomorphism-invariant predictor on the same encoded graphs. This is a statement about this file, not a general completeness result for color refinement on molecules.
+
+\Cref{fig:esol-refinement-residual} shows when the partition of molecules stops changing, which occurs before the individual atom colours stabilize.
+% ---- BEGIN: ESOL observed partition ------------------------------------------
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize]
+\begin{scope}
+  \node[anchor=west] at (-.10,3.16) {\textbf{Distinct graph signatures}};
+  \draw[->] (0,0)--(5.48,0);
+  \draw[->] (0,0)--(0,2.87);
+  \foreach \y/\lab in {0/600,1/800,2/1000,2.5/1100} {
+    \draw[black!15] (.06,\y)--(5.12,\y);
+    \node[left] at (0,\y) {\lab};}
+  \draw[blue!65!black,line width=1pt] (.35,.27)--(1.52,1.785)--(2.69,2.565)--(3.86,2.575);
+  \draw[blue!65!black,dashed] (3.86,2.575)--(5.03,2.575);
+  \foreach \x/\y/\v/\pos in {.35/.27/654/above,1.52/1.785/957/above,2.69/2.565/1113/below,3.86/2.575/1115/below,5.03/2.575/1115/below}{
+    \fill[blue!65!black] (\x,\y) circle (2pt);
+    \node[\pos,font=\scriptsize] at (\x,\y) {\v};}
+  \foreach \x/\v in {.35/0,1.52/1,2.69/2,3.86/3,5.03/23} {
+    \draw (\x,0)--(\x,-.06); \node[below] at (\x,-.07) {\v};}
+  \node at (2.75,-.65) {Refinement round};
+\end{scope}
+\begin{scope}[xshift=7.45cm]
+  \node[anchor=west] at (-.10,3.16) {\textbf{Within-class residual RMSE}};
+  \draw[->] (0,0)--(5.48,0);
+  \draw[->] (0,0)--(0,2.87);
+  \foreach \y/\lab in {0/0,0.85/0.1,1.70/0.2,2.55/0.3} {
+    \draw[black!15] (.06,\y)--(5.12,\y);
+    \node[left] at (0,\y) {\lab};}
+  \draw[orange!72!black,line width=1pt] (.35,2.5262)--(1.52,1.1685)--(2.69,.2812)--(3.86,.1937);
+  \draw[orange!72!black,dashed] (3.86,.1937)--(5.03,.1937);
+  \foreach \x/\y/\v in {.35/2.5262/.2972,1.52/1.1685/.1375,2.69/.2812/.0331,3.86/.1937/.0228,5.03/.1937/.0228}{
+    \fill[orange!72!black] (\x,\y) circle (2pt);
+    \node[above,font=\scriptsize] at (\x,\y) {\v};}
+  \foreach \x/\v in {.35/0,1.52/1,2.69/2,3.86/3,5.03/23} {
+    \draw (\x,0)--(\x,-.06); \node[below] at (\x,-.07) {\v};}
+  \node at (2.75,-.65) {Refinement round};
+\end{scope}
+\end{tikzpicture}
+\caption{The empirical resolution of edge-labelled colour refinement on 1,128 ESOL rows. Each graph signature is a histogram of atom colours. On the right, each class predicts its own mean measured log solubility on these same rows; the ordinate is the resulting residual RMSE in log-solubility units. The dashed segment compresses rounds 3--23: the graph partition no longer splits, although atom colours continue to refine. The plateau measures variation in the recorded labels within graph-isomorphism classes. Its height neither identifies the cause of that variation nor estimates the test error of a trained model.}
+\label{fig:esol-refinement-residual}
+\end{figure}
+% ---- END: ESOL observed partition --------------------------------------------
+
+There is a direct way to see how the loss changes this conclusion. For a two-row cell with label gap $g$, any common prediction between the two labels incurs total absolute error $g$. The midpoint minimizes their sum of squared errors at $g^2/2$ and minimizes their maximum absolute error at $g/2$. A singleton can be fitted exactly. Writing $g_1,\ldots,g_{13}$ for the pair gaps, these identities give three attainable optima for unrestricted real heads on the same molecular quotient:
+\[
+ \begin{aligned}
+  \min\mathrm{MAE} &= \frac{1}{1128}\sum_jg_j=\frac{26}{17625},\\
+  \min\mathrm{MSE} &= \frac{1}{1128}\sum_jg_j^2/2=\frac{6099}{11750000},\\
+  \min\max_i |\widehat y_i-y_i| &= \tfrac12\max_jg_j=\frac{103}{200}.
+ \end{aligned}
+\]
+In particular a very small mean error can coexist with a materially larger error on one recorded pair. The arithmetic uses the measured column and the thirteen certified cells; no new predictor or split is involved.
+
+Six pairs contribute positive error, and in all six the RDKit canonical isomeric SMILES of the two stored structures agree. The two tied pairs with different canonical isomeric strings have equal targets. Consider the rows labelled mannitol and Sorbitol (records 234 and 277, excluding the header): their targets are 0.06 and 1.09. The squared-error minimizing common prediction is 0.575. This pair alone contributes $2(0.515)^2=0.53045$ of the total within-cell squared error $0.585504$, or about $90.6\%$. The explanation supported by the file is precise: distinct measured labels were attached to indistinguishable recorded inputs. The calculation does not distinguish unrecorded stereochemistry, measurement conditions, curation decisions or other causes. It neither diagnoses an assay error nor estimates test error on unseen compounds. The cell means use all labels.
+
+The companion \texttt{esol\_floor.py} checks the digest of the \href{https://github.com/deepchem/deepchem/blob/108af2176a5f876c2df1df922baadb02d647c826/datasets/delaney-processed.csv}{DeepChem CSV (snapshot \texttt{108af217})}, parses every row, calculates all sums in rational arithmetic and records the stable-tie permutations. A separate checker independently recomputes the partitions and loss sums and verifies each supplied bijection. No split, optimizer or model fitting enters the calculation. \citet[External test sets]{ZhaoEtAl2025} also report 1,115 ESOL compounds after deduplication; agreement of the counts does not establish that the partitions coincide. The calculation here specifies the graph equivalence relation and exhibits the loss it forces on these recorded rows.
+
+\subsection{Consequences for mathematical comparisons}\label{sec:cross-task-evidence}
+Table~\ref{tab:transfer} collects the principal obligations for transferring a theorem to these tasks: nonanticipating node-level prediction, eligible pair ranking, and chemically defined graph regression require different hypotheses.
+
+The same care applies to architectural extensions. Additional observations, such as separately measured molecular geometry, can enlarge the information available at prediction. A descriptor computed deterministically from the observed graph cannot enlarge its information $\sigma$-field, even when the chosen model can use that descriptor more effectively than the raw graph. Hyperedges and longer paths change the computational carrier but do not automatically imply a specified WL equivalence. Pretraining changes how parameters are obtained. If all parameters remain free, initialization alone leaves the architecture's function class unchanged; freezing pretrained parameters can restrict it. The useful comparison separates the supplied information, representable functions, learning procedure, evaluation population, and complete computational cost. The published evidence supports particular choices under particular conditions; it supplies no universal ordering of GNNs, graph transformers, and fixed representations.

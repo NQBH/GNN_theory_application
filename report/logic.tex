@@ -1,0 +1,357 @@
+\section{Structural expressivity, logic, and higher-order representations}
+\label{sec:structural-expressivity}
+
+Expressivity comparisons depend on what a network stores, how it aggregates information, and which inputs must be distinguished by the same parameters. Weisfeiler--Leman refinement provides a precise language for several of these comparisons. Its conclusions concern structural discrimination under a specified graph vocabulary; they do not identify the best representation for an unspecified prediction target.
+
+\subsection{Refinement conventions and state spaces}
+
+Throughout this subsection, graphs are finite, simple, and undirected. For a graph $G=(V,E)$, write $n=|V|$ and $\mathbf v=(v_1,\ldots,v_k)\in V^k$, with repeated entries allowed. The \emph{atomic type} of $\mathbf v$ records all equalities $v_i=v_j$, all adjacencies $E(v_i,v_j)$, and the permitted unary vertex labels. It therefore retains coordinate roles and equality information, rather than merely the unlabelled induced subgraph. Let
+\[
+ \mathbf v[w/i]=(v_1,\ldots,v_{i-1},w,v_{i+1},\ldots,v_k).
+\]
+The encoding $\mathcal H$ below is injective on the symbolic objects being encoded. A finite-precision hash or learned aggregation does not automatically have this property.
+
+Local colour refinement, conventionally called 1-WL, updates vertex colours by
+\begin{equation}
+ c_{r+1}(v)=\mathcal H\!\left(c_r(v),
+       \{\!\{c_r(u):u\in N_G(v)\}\!\}\right).
+ \label{eq:colour-refinement}
+\end{equation}
+On a uniformly labelled four-vertex path, the first round partitions the two ends from the two interior vertices, and the partition is thereafter stable. The colours themselves may still be renamed. For $k\geq2$, two higher-order conventions must be distinguished. The correlated update is
+\begin{equation}
+ f_{r+1}(\mathbf v)=\mathcal H\!\left(
+ f_r(\mathbf v),
+ \{\!\{(f_r(\mathbf v[w/1]),\ldots,f_r(\mathbf v[w/k])):w\in V\}\!\}
+ \right),
+ \label{eq:correlated-wl}
+\end{equation}
+whereas coordinate-separated refinement uses
+\begin{equation}
+ o_{r+1}(\mathbf v)=\mathcal H\!\left(
+ o_r(\mathbf v),
+ \left(\{\!\{o_r(\mathbf v[w/i]):w\in V\}\!\}\right)_{i=1}^{k}
+ \right).
+ \label{eq:oblivious-wl}
+\end{equation}
+Both start from atomic types. Equation~\eqref{eq:correlated-wl} preserves the association between replacements made using the same vertex $w$. Equation~\eqref{eq:oblivious-wl} retains only the coordinate-wise multisets, which need not determine their joint distribution.
+
+We call~\eqref{eq:correlated-wl} \emph{classical $k$-WL}; it is also called $k$-FWL in much of the machine-learning literature. We call~\eqref{eq:oblivious-wl} $k$-OWL. At stabilization, classical $k$-WL and $(k+1)$-OWL have the same graph-distinguishing power. The finite-round correspondence allows a one-round offset and is not an identity between intermediate states \citep[Theorem V.6 and Corollary V.7]{Grohe2021Logic}. Graph distinction compares multisets of tuple colours, including multiplicity, under a common encoding.
+
+On an adjacent ordered pair $(u,v)$ one component of the joint histogram counts common neighbours. This count is one on a triangle edge of the prism but zero on all edges of $K_{3,3}$. Thus one correlated pair round separates these graphs. The separated two-coordinate rule never does: initially each row and column has one diagonal, three adjacent and two distinct nonadjacent positions in both graphs. If colours depend only on these three types, the two marginal replacement multisets are constant across positions, and the same three types suffice at the next step.
+
+The case $k=1$ requires its own definition: substituting $k=1$ into~\eqref{eq:correlated-wl} removes adjacency from the update. Grohe's uniform definition of classical 1-WL instead includes the atomic type of $(v,w)$ and therefore distinguishes neighbours from non-neighbours. It agrees with local colour refinement for graph distinction and for vertex partitions within one graph, but its vertex colours can separate vertices in different graphs that local refinement equates \citep[Proposition V.4 and Remark V.5]{Grohe2021Logic}. This distinction matters when a graph-level theorem is used to justify a node-level claim.
+
+\Cref{fig:prism-common-neighbour} exhibits the common-neighbour distinction on a six-vertex pair.
+% ---- BEGIN: structural witness ------------------------------------------------
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  ordinary/.style={circle,fill=white,draw=black!75,inner sep=0pt,minimum size=4.8mm},
+  marked/.style={ordinary,fill=blue!10,draw=blue!65!black,thick,minimum size=6mm,font=\small},
+  witness/.style={ordinary,fill=orange!25,draw=orange!75!black,thick,minimum size=6mm,font=\small}]
+\begin{scope}
+  \node at (1.25,2.95) {\textbf{$K_{3,3}$}};
+  \foreach \i in {0,1,2} {
+    \coordinate (l\i) at (0,1.15*\i);
+    \coordinate (r\i) at (2.5,1.15*\i); }
+  \foreach \i in {0,1,2} {\foreach \j in {0,1,2} {\draw[black!50] (l\i)--(r\j);}}
+  \draw[line width=1.5pt,blue!65!black] (l2)--(r2);
+  \foreach \i in {0,1} {\node[ordinary] at (l\i) {}; \node[ordinary] at (r\i) {};}
+  \node[marked] at (l2) {$u$}; \node[marked] at (r2) {$v$};
+  \node at (1.25,-.56) {$|N(u)\cap N(v)|=0$};
+\end{scope}
+\begin{scope}[xshift=5.5cm]
+  \node at (1.25,2.95) {\textbf{Triangular prism}};
+  \coordinate (a) at (-.32,0); \coordinate (b) at (2.82,0);
+  \coordinate (c) at (1.25,2.35);
+  \coordinate (d) at (.71,.50); \coordinate (e) at (1.79,.50);
+  \coordinate (f) at (1.25,1.36);
+  \draw[black!65] (a)--(b)--(c)--cycle (d)--(e)--(f)--cycle
+                   (a)--(d) (b)--(e) (c)--(f);
+  \draw[orange!75!black,dashed,thick] (a)--(c)--(b);
+  \draw[line width=1.5pt,blue!65!black] (a)--(b);
+  \foreach \i in {d,e,f} {\node[ordinary] at (\i) {};}
+  \node[marked] at (a) {$u$}; \node[marked] at (b) {$v$};
+  \node[witness] at (c) {$w$};
+  \node at (1.25,-.56) {$|N(u)\cap N(v)|=1$};
+\end{scope}
+\end{tikzpicture}
+\caption{What a pair of vertices can see. Start all six vertices in each graph with the same feature; the letters are annotations, not inputs. Every vertex has three neighbours of its own colour at every round of local refinement. The highlighted edge in the prism has a common neighbour $w$, whereas no edge of the bipartite graph has one. The joint pair update counts the replacements that are adjacent to both endpoints. Crossings on the left are not vertices.}
+\label{fig:prism-common-neighbour}
+\end{figure}
+% ---- END: structural witness --------------------------------------------------
+
+\subsection{Homomorphisms, fractional isomorphism, and counting logic}
+
+For finite simple graphs $F$ and $G$, define
+\[
+ \operatorname{hom}(F,G)=
+ \bigl|\{\phi:V(F)\to V(G):
+ xy\in E(F)\Rightarrow\phi(x)\phi(y)\in E(G)\}\bigr|.
+\]
+A homomorphism need not be injective and need not preserve nonedges. For instance, $P_3$ (three vertices) has $6\cdot3^2=54$ homomorphisms into $K_{3,3}$: choose the middle image and then two neighbours independently. Only $6\cdot3\cdot2=36$ are injective. A tree decomposition of $F$ is a tree of vertex bags covering all vertices and edges such that bags containing each vertex form a connected subtree. Treewidth is the minimum possible maximum bag size minus one. Trees with an edge have width one; a triangle has width two. Dvo\v r\'ak's logical proof \citep[Theorems~2 and~6]{Dvorak2010Counts} precedes the linear-algebraic approach below. Dell, Grohe, and Rattan connect refinement to these counts. For finite simple unlabelled graphs,
+\begin{equation}
+ \begin{split}
+ G\equiv_{\mathrm{CR}}H
+ &\iff \operatorname{hom}(T,G)=\operatorname{hom}(T,H)
+       \quad\text{for every tree }T\\
+ &\iff \exists X\geq0:\quad
+      A_GX=XA_H,\quad X\mathbf1=\mathbf1,\quad
+      \mathbf1^\top X=\mathbf1^\top,
+ \end{split}
+ \label{eq:tree-fractional-equivalence}
+\end{equation}
+where $X\in\mathbb R^{|V(G)|\times|V(H)|}$ and $\equiv_{\mathrm{CR}}$ denotes stable colour-refinement equivalence \citep[Theorem 1]{DellGroheRattan2018}. The equivalence with fractional isomorphism is due to Tinhofer, as credited by \citet[Section~1]{DellGroheRattan2018}. The two normalization identities imply equal graph orders. More generally, for $k\geq1$,
+\begin{equation}
+ G\equiv_{k\text{-WL}}H
+ \iff
+ \operatorname{hom}(F,G)=\operatorname{hom}(F,H)
+ \quad\text{for every }F\text{ with }\operatorname{tw}(F)\leq k.
+ \label{eq:treewidth-hom-equivalence}
+\end{equation}
+Here $\operatorname{tw}$ is treewidth and equivalence is again graph-level and stabilized \citep[Theorem 3]{DellGroheRattan2018}. These results concern homomorphism counts, not arbitrary induced-subgraph or injective-subgraph counts.
+
+For an example at the next width, consider the $4\times4$ rook graph (two distinct cells are adjacent if they share a row or column) and the Shrikhande graph on $(\mathbb Z/4\mathbb Z)^2$ (edge differences $\pm(1,0),\pm(0,1),\pm(1,1)$). Each is 6-regular, and every pair of distinct vertices has two common neighbours; for the latter graph, count differences between generators. Thus each common-refinement joint histogram depends only on equality/adjacency type: the remaining entries follow from the degrees, the order and the common-neighbour count. The three atomic types already form a stable partition in both graphs. In contrast, the rook graph has eight four-cliques (its rows and columns), while the neighbours of each Shrikhande vertex induce a six-cycle, with no triangle. Consequently $\operatorname{hom}(K_4,\cdot)$ takes values $8\cdot24=192$ and $0$. Here $K_4$ has treewidth three.
+
+The logical characterization makes the role of order and depth more explicit. Let $C^q_{\leq r}$ be first-order logic with counting quantifiers, at most $q$ reusable variable symbols, and quantifier rank at most $r$. A counting quantifier $\exists^{\ge m} y\,\psi$ counts distinct witnesses; its rank is one more than that of $\psi$. For example $\exists^{\ge3}y\,E(x,y)$ has rank one and lies in $C^2$. Existence of a triangle is specified by $\exists x\exists y\exists z\,(E(x,y)\land E(y,z)\land E(z,x))$, of rank three in $C^3$. Variable symbols may be reused in nested scopes. The colour--logic correspondence originates with \citet[Theorem~5.2]{CaiFurerImmerman1992}. Fix $k\geq2$, finite relational structures $A,B$ with a common vocabulary of arity at most $k$, and tuples $\mathbf v\in A^k$, $\mathbf w\in B^k$. Here $f_0$ is the atomic type in the \emph{full} vocabulary: it records the equalities between coordinates and, for each relation $R$ of arity $a$, the truth of $R(v_{i_1},\ldots,v_{i_a})$ for every ordered choice of positions $i_1,\ldots,i_a\in\{1,\ldots,k\}$, repetitions allowed. Use \eqref{eq:correlated-wl} thereafter, with a common encoding. For instance, two structures can have identical graph adjacencies yet disagree on the atomic formula $R(x_1,x_2,x_3)$; when $R$ belongs to the vocabulary that difference must already be visible at round zero. Then
+\begin{equation}
+ \begin{split}
+ f_r(A,\mathbf v)=f_r(B,\mathbf w)
+ \iff {}&
+ \bigl(A\models\varphi(\mathbf v)\Longleftrightarrow
+ B\models\varphi(\mathbf w)\bigr)\\[-0.2em]
+ &\text{for every }\varphi\in C^{k+1}_{\leq r}
+ \text{ with }\operatorname{free}(\varphi)\subseteq\{x_1,\ldots,x_k\}.
+ \end{split}
+ \label{eq:counting-logic-wl}
+\end{equation}
+Stable graph equivalence corresponds to agreement on all $C^{k+1}$ sentences. At graph level, a distinguishing sentence of rank at most $r$ yields distinction by round $r$, while distinction at round $r$ yields a sentence of rank at most $r+k$ \citep[Theorem 2.1 and Corollary 2.2]{GroheLichterNeuen2023}. Exact tuple-level round/rank correspondence thus does not imply exact equality between graph-level sentence rank and refinement rounds.
+
+\subsection{Finite-round equivalence and its implementation assumptions}
+
+Consider one family of finite simple undirected vertex-labelled graphs. Let
+$h_v^0=E(x_v)$ and
+\[
+ h_v^{\ell+1}=\Phi_\ell\!\left(h_v^\ell,
+ \{\!\{h_u^\ell:u\in N(v)\}\!\}\right),
+\]
+where all maps are shared across the family and no additional structural or identifying inputs are available. The graph output is a common function of the final state multiset. These are the premises of the usual finite-round comparison \citep[Section 4, Lemma 2 and Theorem 3; Appendices A--B]{XuEtAl2019}.
+
+\begin{proposition}[Colour refinement bounds anonymous aggregation]
+Equal round-$\ell$ colours imply equal round-$\ell$ states. Equal round-$L$ colour-count histograms therefore imply equal graph outputs at depth $L$.
+\end{proposition}
+\begin{proof}
+Define a common colour-to-state map by $\varphi_0(c)=E(c)$. If $h_v^\ell=\varphi_\ell(c_v^\ell)$, equal refined colours give equal old own colours and equal neighbour-colour multisets. Applying $\varphi_\ell$ occurrence by occurrence gives identical update inputs, so $\varphi_{\ell+1}$ is well defined. Equal final colour counts give equal state multisets by pushforward, even if $\varphi_L$ is noninjective, and the common readout agrees.
+\end{proof}
+The argument uses no countability or degree bound. Each new colour retains its predecessor, so the same conclusion holds for a common multiset readout of own-state histories. A sender's degree is already determined by its round-one colour. If endpoint degrees are the only extra structural inputs (as in the usual GCN normalization), one initial refinement round supplies them: $L+1$ rounds bound the states at depth $L$ in the same graph signature.
+
+\begin{proposition}[Conditional matching of refinement]
+Fix a graph family, depth, and model. Suppose initialization is injective on all attained labels, the update $\Phi_\ell$ is injective on the pairs (own state, neighbour-state multiset) attained at each layer, and readout is injective on all attained final state multisets. Then
+\[
+ h_v^\ell=h_w^\ell\iff c_v^\ell=c_w^\ell,
+\]
+and graph-output equality is equivalent to equality of the round-$L$ colour-count histograms.
+\end{proposition}
+\begin{proof}
+Initialization establishes the equivalence at zero. The preceding proposition gives one direction at each layer. Conversely, equality of the next states recovers both components of the attained input by the assumed injectivity. The inductive bijection between attained states and colours recovers the previous own colour and neighbour-colour multiset, hence the next colour. The same bijection transports final colour multisets injectively to state multisets, and injective readout preserves and reflects equality. A distinction reached earlier persists because the predecessor map sends later colour counts to earlier colour counts.
+\end{proof}
+For $\Phi(h,M)=\mathrm{COMB}(h,\mathrm{AGG}(M))$, injectivity of $\mathrm{AGG}$ on the attained multisets and of $\mathrm{COMB}$ on the attained pairs of state and aggregate is sufficient. The hypotheses are family-wide. Injectivity within one graph or on a finite training sample is insufficient. Countability is not required for this conditional implication, although it enters particular encoding constructions.
+
+For example, let a countable alphabet have injective numbering $j(a)\geq1$, let multiset size be bounded by $K$, and choose an integer $B>\max(K,1)$. Then
+\[
+ s(M)=\sum_{a\in M}B^{-j(a)}
+\]
+is injective. Multiplying an equality of two finite sums by a sufficiently large power of $B$ clears denominators; reducing modulo $B$ and repeating forces each digit difference to vanish because its magnitude is less than $B$. With irrational $\epsilon$, the code
+$(1+\epsilon)B^{-j(c)}+s(M)$ also identifies the centre $c$: different centres would equate a nonzero rational multiple of $\epsilon$ with a rational number \citep[Section 4.1, Lemma 5 and Corollary 6; Appendices D--E]{XuEtAl2019}.
+
+Both provisos can matter. If the alphabet contains consecutive numbers $j,j+1$, then at $B=K\ge2$, $K$ copies of the latter carry into a single copy of the former. A rational centre multiplier can fail: at $B=2$, $\epsilon=1$, a centre numbered one with no neighbours and a centre numbered two with one neighbour numbered one both encode as one.
+
+This existence argument does not establish a finite neural realization. On an infinite alphabet, singleton codes tend to zero while the empty multiset has code zero, so cardinality as a function of these codes is discontinuous. As in the finite-piece collision argument of \citet{AmirEtAl2023}, a finite ReLU map $F:\mathbb R\to\mathbb R^d$ gives a separate obstruction: it is affine on some open interval. Four equally spaced points within that interval satisfy
+\[
+ F(u)+F(u+3\eta)=F(u+\eta)+F(u+2\eta).
+\]
+Thus two distinct size-two multisets collide under transformed sum aggregation, and no post-sum function can recover the distinction. The final affine ray yields the same obstruction for unrestricted positive-integer raw labels. The quantifiers are $\forall F\,\exists$ a colliding pair; the argument does not identify one pair colliding for every $F$. It also requires the admissible family to realize those multisets and does not cover finite label domains or other activation classes.
+
+Finite domains permit a different conclusion. If a finite collection of target codes has minimum separation $\delta>0$, approximation error below $\delta/2$ preserves distinctions. For sums of at most $K$ terms with per-term error $\eta$, it is enough that $2K\eta<\delta$. Uniform approximation alone does not ensure injectivity: $\operatorname{ReLU}(x-1/n)$ converges uniformly to the identity on $[0,1]$ while remaining noninjective for every $n$.
+
+\subsection{What the neural correspondence quantifies over}
+
+Morris et al. prove that, for every parameter choice in their shared local 1-GNN architecture, the $r$-round colour-refinement partition refines equality of the $r$-layer node features. Their matching construction has the form
+\[
+ \forall(G,\ell)\ \forall r\ \exists(\text{architecture},\text{weights})
+ \quad\text{that match the refinement partition on }(G,\ell).
+\]
+The architecture and parameters may therefore depend on the labelled graph and the number of rounds; this is not a statement that one fixed network works over all graph sizes \citep[Theorems 1--2]{MorrisEtAl2019}.
+
+The same paper's higher-order model uses the set carrier
+\[
+ \binom Vk=\{S\subseteq V:|S|=k\},\qquad
+ N(S)=\{T\in\textstyle\binom Vk:|S\cap T|=k-1\}.
+\]
+Its Propositions 3--4 concern set-based refinement. Ordered tuples, unordered sets, selected subgraphs, and input hyperedges are different mathematical objects. A theorem proved for one carrier does not apply to another merely because both models are called higher-order.
+
+The permutation action on tuple-indexed features also underlies the invariant and equivariant layers of \citet[Section~2]{MaronEtAl2019Invariant}. A tuple-state tensor has shape $n^k\times d_r$ and transforms under a vertex permutation $\pi$ by
+\[
+ (P_\pi^{\otimes k}H)_{\mathbf v,:}=H_{\pi^{-1}\mathbf v,:}.
+\]
+A set-state tensor has $\binom nk\times d_r$ rows, transformed by $S\mapsto\pi S$. For direct dense evaluation of~\eqref{eq:correlated-wl}, there are $n^k$ tuples, $n$ replacement vertices per tuple, and $k$ accessed colours per replacement. The replacement entries thus account for $kn^{k+1}$ colour reads per round. Reading the old centre separately costs another $n^k$ reads; neither count includes encoding or sorting. The state count and access count do not include neural arithmetic, preprocessing, training, or more structured implementations.
+
+For a neural comparison, \citet[Section~3.2, Theorems~1--2]{MaronEtAl2019Provably} call the coordinate-separated convention $k$-WL. For each pair of coloured graphs distinguished by that test they construct a separating order-$k$ network. Their second construction retains only ordered pairs and uses channelwise matrix multiplication: a channel $(BC)_{ij}=\sum_w B_{iw}C_{wj}$ joins two states through the same $w$. For each pair distinguished by their 3-WL (our 3-OWL), there is a separating network of this form. Neither statement asserts that one fixed network with one parameter choice separates every such pair.
+
+Order and depth are separate resources. Classical $k$-WL, for $k\geq2$, stabilizes in $O(kn^{k-1}\log n)$ rounds on $n$-element structures of arity at most $k$ \citep[Theorem 1.1]{GroheLichterNeuen2023}. For graphs, a newer preprint reports at most $5(n-1)$ iterations for $k=2$ and $O(n^{k-1}/(k-2)!+n^{k-2})$ for $k\ge3$ \citep[abstract]{DoeringNeuen2026Rounds}. Conversely, for each fixed $k\geq2$, simple coloured graph families require $\Omega_k(n^{k/2})$ rounds in the worst case \citep[Theorem 1 and Corollary 34]{GroheEtAl2025CFI}. More precisely, an absolute constant $c>0$ gives, for $s\geq c(k\log k)^2$, graphs of order at most $ck^2s$ that are eventually distinguished but require at least $s^{k/2}$ rounds. These are bounds on refinement rounds, not on neural training time or arithmetic complexity.
+
+\subsection{A structural obstruction with an explicit target}
+
+On an $n$-vertex $d$-regular graph with constant initial labels, all vertices receive the same colour at every local-refinement round. This follows inductively because each vertex receives exactly $d$ copies of the preceding colour. Consequently, the connected graphs $K_{3,3}$ and the triangular prism, both 3-regular on six vertices, are indistinguishable by local colour refinement. Nevertheless,
+\[
+ \operatorname{hom}(K_3,K_{3,3})=0,
+ \qquad
+ \operatorname{hom}(K_3,\mathrm{Prism}_3)=12.
+\]
+The first graph is bipartite and has no triangles; the second has two, each admitting six vertex orderings. For every tree $T$, both graphs satisfy
+\[
+ \operatorname{hom}(T,G)=6\,3^{|V(T)|-1},
+\]
+obtained by choosing a root image and then one of three neighbours for each child.
+
+The simpler pair $C_6$ and $C_3\sqcup C_3$ likewise collides at every depth under constant labels: both have six vertices of degree two. The collision survives injective readout and therefore is not caused by mean pooling. Mean pooling has its own multiplicity loss, since $\operatorname{mean}\{x\}=\operatorname{mean}\{x,x\}$.
+
+Finite depth introduces another limitation. For every integer $r\geq0$, the equal-order graphs $P_{2r+1}\sqcup C_4$ and $P_{2r+2}\sqcup C_3$ with uniform labels agree through round $r$ but separate at round $r+1$, when endpoint information meets at the middle of the shorter path. To see the first separating round, call the distance to the nearer path end its depth, with cycle vertices at infinite depth. For $r\ge1$ and $0\le t\le r$, the joint round-$t$ colour classes are depths $0,\dots,t-1$ and one remaining class. Endpoints first separate by degree; at each subsequent step only the next unresolved depth has a neighbour in the last resolved class. Own colours retain all earlier distinctions. Every resolved depth has size two in each graph. In round $r+1$ the shorter path's middle vertex sees two vertices of depth $r-1$; no unresolved vertex of the other graph has that signature. For $r=0$ an isolated vertex separates immediately. Thus no uniform finite number of local-refinement rounds captures every eventual distinction over all finite graphs. These disconnected witnesses are graph-theoretic examples, not admissible examples for every molecular or interaction domain.
+
+A constant-feature local message-passing architecture whose graph output depends only on the final multiset cannot fit different targets on a colliding pair. The obstruction applies only when both graphs and the stated features belong to the prediction domain. It disappears as an argument about a domain that excludes one graph or supplies additional structural, geometric, temporal, or identifying inputs. Structural separation is therefore useful only after the target and admissible inputs have been specified; it is not itself a generalization guarantee.
+
+\section{Uniform computation, aggregation, and identifiers}
+\label{sec:uniform-computation}
+
+\subsection{Fixed networks, size-dependent families, and targeted messages}
+
+Let $\mathcal G_n$ be the admissible labelled graphs of order $n$, and let $Q(G,v)\in\{0,1\}$ be a unary query. Uniform realization requires
+\[
+ \exists N\ \forall n\ \forall G\in\mathcal G_n\ \forall v\in V(G):
+ \quad N\text{ correctly decides }Q(G,v).
+\]
+A nonuniform family permits
+\[
+ \forall n\ \exists N_n\ \forall G\in\mathcal G_n\ \forall v\in V(G):
+ \quad N_n\text{ correctly decides }Q(G,v),
+\]
+possibly with shared polynomial size and constant depth bounds. Neither is the pairwise assertion that each distinguishable pair admits some separating network. A recurrent model introduces another quantifier pattern: the update map is fixed, while the computation time may depend on the input.
+
+\begin{example}[Degree parity on stars]\label[example]{ex:degree-parity}
+A finite, fixed-depth sender-only sum network with finite ReLU maps, constant inputs and positive-score decision cannot recognize even degree on all stars. With $m$ leaves the centre state $a_\ell$ and common leaf state $b_\ell$ satisfy
+\[
+ a_{\ell+1}=U_\ell(a_\ell,mM_\ell(b_\ell)),\qquad
+ b_{\ell+1}=U_\ell(b_\ell,M_\ell(a_\ell)).
+\]
+Extend $m\ge1$ to a real variable. Every coordinate is polynomial on a finite partition into intervals: sums and products preserve the property; ReLU splits a polynomial piece at finitely many roots unless it vanishes identically. The final score has eventually constant sign, whereas parity alternates. On graphs of known order $n\ge2$, first sum ones to obtain $s=\deg(v)$, then output
+\[
+ 1-2[s]_+ +4\sum_{j=1}^{n-2}(-1)^{j+1}[s-j]_+.
+\]
+The slope on $(j,j+1)$ is $-2(-1)^j$, so at each integer $0\le s<n$ the output is $(-1)^s$. Width $n-1$ suffices. This illustrates the degree-parity obstruction discussed by \citet[end of Section~7]{Grohe2024Descriptive}; see also \citet[Appendix~C.2]{SoetemanEtAl2026Keys}.
+\end{example}
+
+Receiver conditioning provides a concrete example of why these distinctions matter. For hidden dimension $p$, message dimension $r$, and output dimension $q$, compare
+\begin{align}
+ h'_v&=U\!\left(h_v,\operatorname{AGG}_{u\in N(v)}M(h_u)\right),
+ \label{eq:sender-only}\\
+ h'_v&=U\!\left(h_v,\operatorname{AGG}_{u\in N(v)}M(h_v,h_u)\right).
+ \label{eq:targeted-message}
+\end{align}
+Here $U:\mathbb R^{p+r}\to\mathbb R^q$, while the message map has domain $\mathbb R^p$ in~\eqref{eq:sender-only} and $\mathbb R^{2p}$ in~\eqref{eq:targeted-message}. Grohe and Rosenbluth call these 1-GNNs and 2-GNNs, respectively; the terminology describes message arguments, not tuple-state order.
+
+For their finite simple undirected vertex-labelled graphs and feedforward maps with rational weights and ReLU or identity activations, targeted SUM messages have strictly greater uniform Boolean-query power than sender-only SUM messages under a uniform output-margin requirement. A separating query asks whether a vertex has a neighbour of larger degree \citep[Theorem 5.1]{GroheRosenbluth2024Targeted}. Polynomial-size, bounded-depth nonuniform families instead have equal query power \citep[Corollary 4.6]{GroheRosenbluth2024Targeted}. For a constructive realization, first count degrees. Put $q(z)=[z]_+-[z-1]_+$, equal to $\mathbf1\{z>0\}$ on integers. The second targeted layer outputs $q(\sum_{u\in N(v)}q(\deg(u)-\deg(v)))$, exactly zero or one. For MAX aggregation, targeted and sender-only classes have equal uniform query power; the same equivalence holds separately for MEAN \citep[Theorem 5.9]{GroheRosenbluth2024Targeted}. These equivalences do not assert equal computational cost or equivalence for arbitrary real-valued signals. The activation-dependent example in the same work prevents an unrestricted separation claim \citep[Example 5.8]{GroheRosenbluth2024Targeted}.
+
+\subsection{Logical characterizations with explicit resource bounds}
+
+For Boolean node properties expressible in two-variable first-order logic with counting, \citet{Barcelo2020Logic} identify the part captured by their local aggregate--combine architecture with the graded-modal fragment: a formula can count neighbours satisfying recursively defined tests. Their aggregate--combine--readout model also makes a graph-wide aggregate available to the node updates. With that information it can express every unary query in the two-variable counting fragment. Pooling only after the last node update would not supply such information to the nodes. This concerns queries in a specified language rather than arbitrary real-valued outputs.
+
+Grohe's descriptive-complexity characterization makes the numerical resources part of the network model. The logic GFO+C uses two vertex variables, adjacency-guarded vertex counting, bounded numerical variables, and arithmetic. Its nonuniform extension, GFO+C$_{\mathrm{nu}}$, permits built-in numerical relations. On Boolean-labelled graphs, GFO+C$_{\mathrm{nu}}$ queries coincide with those computed by polynomial-size, bounded-depth families of rational piecewise-linear targeted GNNs using SUM and clipped-linear sigmoid. The characterization also includes the corresponding rational-piecewise-linear-approximable, polynomial-weight family class \citep[Theorem 7.4]{Grohe2024Descriptive}. The sender-only counterpart is MFO+C$_{\mathrm{nu}}$ \citep[Theorem 7.6]{Grohe2024Descriptive}.
+
+The output convention separates positive and negative instances by a fixed margin. The depth bound includes internal feedforward computations, and the weight measure constrains coefficients and activations as well as architecture size \citep[Section~6]{Grohe2024Descriptive}. For one fixed rational piecewise-linear network, the corresponding result is a containment in GFO+C without nonuniform numerical relations, rather than the preceding equality of family classes \citep[Corollary 5.4]{Grohe2024Descriptive}. Thus the shorthand ``GNNs equal $C^2$'' suppresses distinctions essential to the actual theorem.
+
+Activation assumptions also affect uniform expressivity. Khalife and Tonelli-Cueto show that their sender-only SUM networks with sigmoid or tanh cannot uniformly realize every guarded-counting query \citep[Corollary 3.3]{KhalifeTonelliCueto2025Uniform}. Their more general theorem uses bounded superpolynomial Pfaffian activations and constructs rooted depth-two trees with opposite query values but arbitrarily close outputs \citep[Theorem 3.2]{KhalifeTonelliCueto2025Uniform}. This is compatible with the size-dependent family characterization. Bounds stated in terms of that paper's syntactic query-depth parameter must retain its definition; that parameter cannot simply be replaced by standard quantifier rank.
+
+\subsection{The hierarchy of aggregation operators}
+
+Rosenbluth, T\"onshoff, and Grohe consider finite-depth aggregate--combine networks
+\[
+ h_v^{\ell+1}=F_\ell\!\left(h_v^\ell,
+       \operatorname{agg}\{\!\{h_w^\ell:w\in N(v)\}\!\}\right)
+\]
+with ReLU feedforward maps and the uniform approximation requirement
+\[
+ \forall\varepsilon>0\ \exists N_\varepsilon\
+ \forall G\ \forall v\in V(G):
+ \quad\|N_\varepsilon(G,v)-f(G,v)\|_\infty\leq\varepsilon.
+\]
+The graph order is unbounded. Under these quantifiers, SUM cannot approximate every MEAN or MAX network on unbounded integer features \citep[Theorem 5.1 and Corollary 5.2]{Rosenbluth2023Sum}. Conversely, MEAN and MAX cannot approximate neighbour count on all-one stars \citep[Theorem 3.2]{Rosenbluth2023Sum}. On bounded features in $[0,1]^d$, SUM can approximate each fixed MEAN-only or MAX-only network \citep[Theorems 4.2 and 4.5]{Rosenbluth2023Sum}. Yet mixed SUM--MEAN and SUM--MAX networks can exceed SUM-only networks even on all-one inputs \citep[Theorem 5.5 and Corollary 5.6]{Rosenbluth2023Sum}.
+
+The domain and quantifiers resolve the apparent conflict with injective-sum results. Raw scalar aggregations already display different losses of information: $\{1\}$ and $\{1,1\}$ have the same mean and maximum but different sums; $\{0,2\}$ and $\{1,1\}$ have the same sum and mean but different maxima; $\{0,2\}$ and $\{1,2\}$ have the same maximum but different means. These computations are not network-class separation proofs, since a learned transformation before aggregation may remove a particular collision. Network-level claims require the feature domain, activation class, depth, uniformity, and conventions for empty neighbourhoods to be fixed.
+
+\subsection{Recurrence and numerical precision}
+
+Rosenbluth and Grohe study the recurrent SUM update
+\[
+ h_v^{t+1}=F\!\left(h_v^t,\sum_{u\in N(v)}h_u^t\right),
+ \qquad F:\mathbb Q^{2d}\to\mathbb Q^d,
+\]
+with fixed rational parameters, ReLU, and a local halting indicator. Its initial state includes graph order and maximum feature length. The source characterizes its node transformations as the computable message-passing-invariant ones, subject to the encoding convention discussed below. For such a transformation of time $T(n)$ and space $S(n)$, \citet[Definition~4.1 and Theorem~4.2]{RosenbluthGrohe2026Repetition} state recurrent bounds of $O(T(n))+\operatorname{poly}(n)$ and $O(S(n))+\operatorname{poly}(n)$ under their encodings. Here $n$ bounds the number of vertices. Time is the maximum, over vertices, of the first round in which the local indicator signals completion. Space is the sum, over vertices, of the largest bit length of a local neuron or parameter value during the computation. A round is therefore not one sequential bit operation. Nor does fixed parameter precision bound state precision: even at one vertex the $k$-bit input string $0^{k-1}1$ encodes the rational $2^{-k}$, whose reduced denominator needs $k+1$ bits. A separate bound for materializing all inputs must account for $k$.
+
+\begin{remark}[Which strings are distinguishable?]
+Section~4 of arXiv:2505.00291v3 uses $\mathrm{rb}(b)=\sum_i b_i2^{-i}$. On strings of one known length it is injective, but $\mathrm{rb}(\mathtt{1})=\mathrm{rb}(\mathtt{10})=1/2$. Definition~4.1 supplies the graph's \emph{maximum} feature length $k$. If arbitrary finite strings in Section~2 are allowed to have different lengths on the same graph, this does not recover individual lengths. Consider one edge whose ordered endpoint labels are $(\mathtt{1},\mathtt{10})$ in one input and $(\mathtt{10},\mathtt{10})$ in the other. Both have $n=k=2$ and exactly the same initialized states. At the first endpoint, the computable query whether its own string has length one has different answers. The raw string is part of its initial message-passing colour, so this is an invariant query on that interpretation, but no deterministic recurrence can distinguish these encoded inputs. This obstruction does not apply to common known-length inputs: Definition~3.1 first develops colours on length-$k$ features. Likewise, a decoder of an arbitrary string needs its actual length or a uniquely decodable code. The source's quaternary code $\sum_i(2b_i+1)4^{-i}$ distinguishes all finite strings: a missing suffix cannot equal a suffix with a nonzero last digit. Recording lengths or changing codes resolves this coincidence; the simulation bounds for a modified interface are not reproved here.
+\end{remark}
+
+\subsection{Random features and four notions of invariance}
+
+Let $A\in\{0,1\}^{n\times n}$ be a finite undirected loopless graph's adjacency matrix, $X\in\mathbb R^{n\times d}$ its features, and $k\in\mathbb R^{n\times1}$ an injective key vector. A keyed local layer can be written
+\[
+ h_v^{(0)}=(x_v,k_v),\qquad
+ h_v^{(\ell+1)}=C_\ell\!\left(h_v^{(\ell)},
+ \operatorname{Agg}_\ell\{\!\{h_u^{(\ell)}:u\in N(v)\}\!\}\right),
+\]
+where $C_\ell:\mathbb R^{2d_\ell}\to\mathbb R^{d_{\ell+1}}$ and the aggregator maps finite multisets in $\mathbb R^{d_\ell}$ to $\mathbb R^{d_\ell}$.
+
+Joint permutation equivariance states
+\[
+ F(PAP^\top,PX,Pk)=PF(A,X,k).
+\]
+The usual layerwise induction proves it: corresponding nodes receive the same multiset of corresponding states. A symmetric graph readout gives invariant graph outputs. Keeping the positional key vector fixed while permuting the other inputs is a different operation; it changes the attributed graph and need not preserve the identity.
+
+Key-invariance imposes a further requirement on classification:
+\[
+ \mathbf1\{F(A,X,k)_v>0\}
+ =\mathbf1\{F(A,X,k')_v>0\}
+ \quad\text{for all injective }k,k'.
+\]
+It does not require equal real-valued scores. Fix $(A,X)$ and sample $Z$ from an exchangeable law on admissible key vectors: $PZ\overset{d}=Z$ for every permutation $P$, and the keys are distinct almost surely if the predictor is defined only on injective assignments. Using the same law after relabelling and applying joint equivariance gives
+\[
+ F(PAP^\top,PX,Z)\overset{d}=PF(A,X,Z).
+\]
+For a graph-dependent sampler the same proof applies if its law on $(PAP^\top,PX)$ is the pushforward under $z\mapsto Pz$ of its law on $(A,X)$. Expectations inherit equivariance when integrable. Independent draws need not give equal outputs; pathwise equality follows from the coupling $Z'=PZ$. Relabelling, arbitrary rekeying, and equality in distribution are therefore distinct properties.
+
+Abboud et al. establish a bounded-size probabilistic universality result. Let $\mathcal G_{\leq n}$ denote the finite simple undirected unweighted, unlabelled graphs of order at most $n$. On this domain,
+\begin{equation}
+ \begin{split}
+ &\forall n\geq1\ \forall f\text{ invariant on }\mathcal G_{\leq n}
+ \ \forall\varepsilon,\delta>0\ \exists N\ \forall G\in\mathcal G_{\leq n}:\\[-0.2em]
+ &\hspace{3em}\Pr\{|N(G,Z)-f(G)|\leq\varepsilon\}\geq1-\delta.
+ \end{split}
+ \label{eq:random-initialization-universality}
+\end{equation}
+The architecture permits global readouts, and the construction can use one independently uniform random coordinate per node \citep[Theorem 1 and Sections 2.1, 3.1]{AbboudEtAl2021RNI}. Network size may depend on the target and tolerances. The theorem does not cover arbitrary real attributes, one fixed network over all graph sizes, or a learning algorithm. Random initialization also changes the attributed inputs to which a deterministic 1-WL limitation is applied; it does not contradict that limitation.
+
+The real-valued reduction can be stated with explicit error control. Conditional on Boolean approximation for the finitely many target-value classes, write $f=\sum_{i=1}^{M}y_i g_i$ and $S=\sum_i|y_i|$. If $S=0$, use the zero function. Otherwise choose each Boolean approximation with error $\varepsilon/S$ and failure probability $\delta/M$. The union bound and triangle inequality then give the guarantee in~\eqref{eq:random-initialization-universality}; independence of the component approximations is unnecessary. This allocation avoids the division by $\max_i y_i$ and unused failure-probability allocation in the printed real-valued reduction \citep[Appendix A.2, final proof of Theorem 1]{AbboudEtAl2021RNI}. It repairs that step conditional on the Boolean construction rather than supplying a new proof of every dependency.
+
+\subsection{What unique identifiers can and cannot add}
+
+Soeteman et al. consider exact Boolean queries on finite binary-labelled undirected graphs with arbitrary injective real keys. Under the default decision rule, scores $>0$ are accepted and scores $\leq0$ rejected. For continuous LocalSum classifiers that are invariant to key reassignment, accepting a rooted uniformly labelled triangle forces acceptance of its rooted six-cycle cover \citep[Section~5.1]{SoetemanEtAl2026Keys}. This prevents expressing triangle membership within that class.
+
+The decision convention changes the result. With strict-sign decisions, positive and negative instances must have scores $>0$ and $<0$, respectively. Key-invariant continuous LocalSum queries then coincide with key-oblivious continuous LocalSum queries \citep[Section~5.1]{SoetemanEtAl2026Keys}. For LocalMax, the corresponding collapse is to modal-logic queries, equivalently key-oblivious ReLU queries \citep[Section~4.1]{SoetemanEtAl2026Keys}. Under the margin convention, accepted scores are at least $1$ and rejected scores at most $0$; all keys may then be replaced by a constant without changing LocalSum classification \citep[Section~5.1]{SoetemanEtAl2026Keys}.
+
+The margin argument is short. For a fixed graph and injective key vector $k$, let $k_t=tk$ for $t>0$. These keys remain injective and converge to zero. Continuity on all of $\mathbb R^n$, including the noninjective limit, gives $F(k_t)\to F(0)$, while key-invariance keeps all scores in the same closed decision region, either $[1,\infty)$ or $(-\infty,0]$. The limit retains that classification. The proof needs equality of classifications, not equality of scores. It fails for the default open acceptance region $(0,\infty)$, since positive scores may converge to zero.
+
+On simple graphs without isolated vertices, consider the score $|k_v|+\sum_{u\in N(v)}|k_u|$. An initial absolute-value map followed by summation realizes it. It is positive for every injective assignment, since at most one key is zero, yet all scores vanish at the all-zero assignment. Thus direct constant-key substitution fails for this default classifier. Its query, accepting every vertex, plainly has another key-oblivious realization.
+
+More permissive operations change the expressive class. Key-invariant LocalSum--ReLU queries are contained in order-invariant FO+C \citep[Section~5.1]{SoetemanEtAl2026Keys}. Arbitrary LocalSum combination functions can express every strongly local query, meaning a query determined by one fixed-radius rooted induced neighbourhood \citep[Sections~5.2.1--5.2.2]{SoetemanEtAl2026Keys}. That construction uses a nonconstructive Hamel-basis encoding and is not a finite ReLU realization. Semilinear operations combined with squaring can recognize each fixed connected rooted graph's component-isomorphism type \citep[Sections~5.2.1--5.2.2]{SoetemanEtAl2026Keys}; the network depends on the target graph. With unrestricted real keys and the default $>0/\leq0$ decision rule, whether key-invariant LocalSum--ReLU is stronger than its key-oblivious counterpart remains open in that work.
+
+For applications, arbitrary key reassignment is appropriate only when identifiers are nuisance labels. User and item identities may carry semantic information, while molecular or sensor coordinates are governed by physical transformations rather than arbitrary rekeying. Directed roads, typed bonds, temporal observations, and real-valued regression targets also change the graph signature or output semantics. The logical and structural results above can guide architecture selection only after those changes have been incorporated into the theorem's domain.

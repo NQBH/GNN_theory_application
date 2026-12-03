@@ -1,0 +1,261 @@
+\section{Graph distances, normalization, and the scope of stability results}
+\label{sec:attributed-case}
+
+A graph distance adapted to message passing can connect structural similarity with continuity of network outputs. Tree Mover's Distance compares computation trees by hierarchical transport \citep[Sections~1 and~4]{chuang2022tree}; the WL distance uses labeled measure Markov chains \citep[Sections~1--2]{chen2023wl}. Their constructions differ in the objects being compared, normalization, and associated network classes. A useful comparison therefore begins with the precise distance and architecture, rather than with the shared word ``stability.''
+
+The attributed-graph framework of Rauchwerger, Jegelka and Levie illustrates both the strength of this approach and the care needed in its use. The discussion below concerns the definitions and statements in arXiv:2411.05464v3. It does not assert that other versions have identical statements. The framework represents a vertex by its initial attributes and recursively accumulated neighborhood measures, and a graph by the distribution of its vertex representations. Its finite-graph architecture is
+\begin{equation}
+ h_v^0=\phi_0(x_v),\qquad
+ h_v^t=\phi_t\!\left(h_v^{t-1},\frac1n\sum_{u\in N(v)}h_u^{t-1}\right),
+ \qquad F(G)=\psi\!\left(\frac1n\sum_v h_v^L\right),
+ \label{eq:normalized-architecture}
+\end{equation}
+where $n\geq1$, the initial attributes lie in a fixed Euclidean ball, and all maps are Lipschitz. Both neighborhood aggregation and graph readout divide by the total number of vertices. In particular, the neighborhood operation is not the degree-normalized mean \citep[Definitions~4--5, p.~10]{rauchwerger2025attributed}.
+
+\subsection{Representation spaces and transport costs}
+
+Let $\mathcal H_0=B_r^p$ be the closed Euclidean ball of radius $0\le r<\infty$ in $\mathbb R^p$, $1\le p<\infty$. Recursively define
+\[
+\mathcal H_t=\mathcal H_{t-1}\times\mathcal M_{\leq1}(\mathcal H_{t-1}),
+\]
+where $\mathcal M_{\leq1}(K)$ denotes the nonnegative Borel measures on $K$ with mass at most one. For a finite simple graph, the representation of vertex $v$ is recursively
+\[
+\alpha_v^0=x_v,\qquad
+\alpha_v^t=\left(\alpha_v^{t-1},\frac1n\sum_{u\in N(v)}\delta_{\alpha_u^{t-1}}\right).
+\]
+The graph representation is $\mu_G^t=n^{-1}\sum_v\delta_{\alpha_v^t}\in\mathcal P(\mathcal H_t)$. This nested notation is equivalent to retaining all coordinates of the iterated degree measure in the source.
+
+For subprobabilities on $K$ and a nonnegative symmetric Borel measurable ground cost $d$ on $K\times K$, define
+\begin{equation}
+ T_d(\mu,\nu)=\inf_{\gamma\in\Gamma(\mu,\nu)}
+ \int d(x,y)\,d\gamma(x,y)+|\mu(K)-\nu(K)|.
+ \label{eq:partial-transport}
+\end{equation}
+Here $\gamma_1,\gamma_2$ are the marginals of a nonnegative measure on $K\times K$. If $\mu(K)\leq\nu(K)$, admissibility means $\gamma_1=\mu$ and $\gamma_2\leq\nu$; otherwise interchange the two sides. Thus the entire smaller measure must travel, and equal masses must be matched in full. The source uses the recursive costs
+\begin{equation}
+d_0(x,y)=\|x-y\|_2,\qquad
+d_t((\alpha,\mu),(\beta,\nu))
+=d_{t-1}(\alpha,\beta)+T_{d_{t-1}}(\mu,\nu),
+\label{eq:recursive-cost}
+\end{equation}
+and $D_t(G,H)=T_{d_t}(\mu_G^t,\mu_H^t)$ at graph level \citep[Definitions~1--3, pp.~4--9]{rauchwerger2025attributed}. We call these expressions costs until their metric properties have been justified.
+
+\begin{proposition}[Failure of the triangle inequality]
+The cost $D_2$ defined by \eqref{eq:partial-transport}--\eqref{eq:recursive-cost} fails the triangle inequality on simple undirected two-vertex graphs with scalar attributes in $B_1^1$.
+\end{proposition}
+\begin{proof}
+Let $G_+$ and $G_-$ be copies of $K_2$ with constant attributes $+1$ and $-1$, and let $E$ be an edgeless graph on two vertices with zero attributes. Within each graph, all vertices have the same representation at every depth. Let $a_t$ denote the ground cost between the representations in $G_+$ and $G_-$, and let $b_t$ denote the cost from either of these representations to the representation in $E$. Then $a_0=2$ and $b_0=1$. Each neighborhood measure in $G_+$ or $G_-$ is a half-mass Dirac measure, whereas the corresponding measure in $E$ is zero. Consequently,
+\[
+a_t=\frac32a_{t-1},\qquad b_t=b_{t-1}+\frac12.
+\]
+At depth two, $a_2=9/2$ and $b_2=2$. Each graph-level distribution is a unit Dirac measure, so
+\[
+D_2(G_+,G_-)=\frac92>4=D_2(G_+,E)+D_2(E,G_-).
+\]
+\end{proof}
+
+This counterexample concerns the unrestricted metric assertion in Theorem~2 of the cited version. More generally, $T_d(\delta_x,\delta_y)=d(x,y)$, but $T_d(\delta_x,0)+T_d(0,\delta_y)=2$. A ground distance larger than two is therefore incompatible with a unit unmatched-mass penalty under this coupling convention. For attributes $\pm r$ in the preceding graph construction, the direct depth-$L$ cost is $2r(3/2)^L$ and the detour through $E$ costs $2r+L$. Shrinking a fixed positive initial radius does not repair every depth. A valid recursive metric must control the ground diameter at each lift or change the unmatched-mass construction. This defect does not invalidate topological statements that have an independent proof.
+
+\begin{proposition}[Compact representation spaces]
+For finite $p$, $r$, and $t$, the space $\mathcal H_t$ is compact metrizable in its recursively defined product and weak* topology. The same holds for $\mathcal M_{\leq1}(\mathcal H_t)$ and $\mathcal P(\mathcal H_t)$ in their weak* topologies.
+\end{proposition}
+\begin{proof}
+The base space $B_r^p$ is compact metrizable. For a compact metrizable space $K$, the Riesz representation theorem identifies finite Radon measures with positive functionals on $C(K)$. Positivity and the inequality $\ell(1)\leq1$ define a weak* closed subset of the dual unit ball. This subset is compact by Banach--Alaoglu and metrizable because $C(K)$ is separable. Imposing the closed equality $\ell(1)=1$ gives the probability measures. Finite products preserve compact metrizability, completing the induction.
+\end{proof}
+
+The recursive ground costs are Borel measurable. In fact they are lower semicontinuous. For a lower semicontinuous ground cost on compact $K$, write the forced-plan conditions symmetrically as $\gamma_1\le\mu$, $\gamma_2\le\nu$ and $|\gamma|=\min\{|\mu|,|\nu|\}$, where $|\eta|$ denotes total mass. These conditions are closed under weak convergence of the measures and plans. Along any convergent sequence of marginal pairs, take a subsequence realizing the lower limit of their costs and extract a weak limit of nearly minimizing plans by compactness. The limit is admissible, the cost integral is lower semicontinuous by the Portmanteau inequality, and the unmatched-mass charge is continuous. Thus $T_d$ is lower semicontinuous. Starting at $d_0$ and adding the self term proves the assertion by induction.
+
+The compactness proof is consistent with the topological argument underlying Theorem~1 of the source \citep[p.~8 and Appendix~E.2]{rauchwerger2025attributed}; it does not require the triangle inequality for $d_t$. Compactness of these abstract representation spaces does not by itself prove that finite graphs form a compact space or that a particular graphon-image subset is closed.
+
+\subsection{Two ways to price the missing mass}\label{sec:metric-repair}
+Suppose two neighborhoods are represented by $\tfrac13\delta_x$ and $\tfrac13\delta_y$, with $d(x,y)=5$. Matching all the mass costs $5/3$. At unit prices, discarding the first mass and creating the second would cost only $2/3$. In general, deletion followed by creation costs two per unit, regardless of the ground distance. The original lift forbids the cheaper route between measures of the same mass. The alternative transport itself is classical: for Euclidean ground space the construction below is the generalized Wasserstein distance $W^{1,1}_1$ of Piccoli and Rossi; see their submeasure representation and flat-metric duality \citep[Prop.~4 and Thm.~13]{PiccoliRossiFlat}. Here each new ground space may itself contain measures.
+
+Let $K$ be a compact metric space with metric $d$, and let $|\mu|=\mu(K)$. For a nonnegative symmetric measurable cost $c$, put
+\[
+ U_c(\mu,\nu)=\inf_{\gamma\ge0,\ \gamma_1\le\mu,\,\gamma_2\le\nu}
+ \left\{\int c\,d\gamma+|\mu|+|\nu|-2|\gamma|\right\}.
+\]
+Taking $\gamma=0$ shows that $U_c\le2$ on subprobabilities. Moving one Dirac mass to another costs $\min(d(x,y),2)$ under $U_d$. This truncation describes the full optimization.
+
+\begin{proposition}[Transport with deletion on both sides]\label[proposition]{prop:transport-repair}
+For subprobabilities on $K$, $U_c=T_{\min(c,2)}$. When $c=d$, this is a metric inducing weak convergence, with dual formula
+\[
+ U_d(\mu,\nu)=\sup_{\|f\|_\infty\le1,\ \operatorname{Lip}_d f\le1}
+ \left|\int f\,d(\mu-\nu)\right|.
+\]
+\end{proposition}
+\begin{proof}
+Discarding a plan's restriction to $\{c>2\}$ exchanges transport there for a charge of two per unit. Together with monotonicity this gives $U_c=U_{\min(c,2)}$. For $c'=\min(c,2)$ assume $|\mu|\le|\nu|$. A subplan missing mass $s=|\mu|-|\gamma|>0$ on the smaller side can be filled: take the product of $\mu-\gamma_1$ and a multiple of $\nu-\gamma_2$ of total mass $s$, divided by $s$. The added transport costs at most $2s$, the saving on deletion charges. Forcing the entire smaller marginal therefore does not increase the infimum. The reverse inequality follows by inclusion of feasible sets. Zero residual mass requires no filling.
+
+For the metric assertion, adjoin an isolated point $*$, give it distance one from $K$, and truncate $d$ at two on $K\times K$. This defines a compact metric space. Complete $\mu$ to the probability $\mu^*=\mu+(1-|\mu|)\delta_*$. Any coupling of completed probabilities restricts to a subplan on $K\times K$ with the two residuals routed through $*$ at unit price. Conversely a plan exhausting the smaller original measure can be completed using the surplus mass and the $*\to *$ diagonal. Combined with the first identity this proves $U_d(\mu,\nu)=W_1(\mu^*,\nu^*)$. Kantorovich--Rubinstein duality on a compact metric space gives the displayed formula: subtract the test function's value at $*$ and restrict to $K$. Every test in the formula extends by zero at $*$; its oscillation is at most two. Finally, $W_1$ metrizes weak convergence on a compact metric space, and weak convergence of the completions is equivalent to weak convergence on $K$. Use continuous tests extended by zero, and the constant test one on $K$ to track the missing mass.
+\end{proof}
+
+\begin{corollary}[Recursive metric and its graph quotient]\label[corollary]{thm:repaired-metric}
+Set $\bar d_0=d_0$ and
+\[
+ \bar d_t((x,\mu),(y,\nu))=\bar d_{t-1}(x,y)+U_{\bar d_{t-1}}(\mu,\nu).
+\]
+For each finite $t$, this is a metric for the product topology on $\mathcal H_t$, with diameter at most $2r+2t$ and $\bar d_t\le d_t$. On graph representations use the ordinary balanced distance $\bar D_t(G,H)=W_{1,\bar d_t}(\mu_G^t,\mu_H^t)$, without truncating the cost of the final graph readout. This is a metric on the distributions and a pseudometric on graphs.
+\end{corollary}
+\begin{proof}
+The product of compact metric spaces with the sum metric is compact. Apply the proposition at each lift. The cost increment is at most two, and monotonicity in the ground cost together with $U_c\le T_c$ gives the comparison by induction. The final graph distributions have equal mass one; graphs with the same distribution are identified, regardless of isomorphism.
+\end{proof}
+
+In the two-vertex example the repaired direct cost satisfies $\bar a_0=2r$ and $\bar a_t=\bar a_{t-1}+\tfrac12\min(\bar a_{t-1},2)$; each edge of the detour still costs $b_t=r+t/2$. At $r=1$:
+\begin{center}
+\begin{tabular}{rccc}
+\toprule Depth & Direct, forced & Direct, repaired & Detour total\\
+\midrule
+0 & $2$ & $2$ & $2$\\
+1 & $3$ & $3$ & $3$\\
+2 & $9/2$ & $4$ & $4$\\
+3 & $27/4$ & $5$ & $5$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The two costs differ, yet at any fixed depth they give the same notion of convergence. The dependence on depth can be made explicit.
+
+\begin{proposition}[Comparison at fixed depth]\label[proposition]{prop:fixed-depth-costs}
+For the recursive costs above, set $M_0=2r$, $A_0=1$ and
+\[
+ M_t=M_{t-1}+\max\{1,M_{t-1}\},\qquad
+ A_t=\max\{1,A_{t-1},M_{t-1}/2\}.
+\]
+For each finite $L$, $\bar d_L\le d_L\le A_L\bar d_L$ pointwise on $\mathcal H_L^2$. The same inequalities hold for the balanced transports of arbitrary probability measures at level $L$; in particular, $\bar D_L\le D_L\le A_L\bar D_L$ on finite graphs. Even at $r=1$ on two-vertex graphs, no finite $A$ satisfies $D_L\le A\bar D_L$ for every $L$.
+\end{proposition}
+\begin{proof}
+First $\sup d_t\le M_t$. Indeed, for a ground cost bounded by $M$, a forced plan between masses $m\le n\le1$ costs at most $mM+n-m\le\max\{1,M\}$. Such a plan always exists: for $n>0$ take the product of the smaller measure and the larger measure divided by $n$; for $n=0$ use the zero plan.
+
+The two ground costs agree at depth zero. Suppose the comparison holds at depth $t-1$, and abbreviate those two costs by $d,\bar d$. Then $d\le A_t\min\{\bar d,2\}$: use $d\le A_{t-1}\bar d$ for $\bar d\le2$, and $d\le M_{t-1}$ otherwise. Since $A_t\ge1$, comparison on each forced plan, including its unmatched-mass charge, gives
+\[
+ T_d\le A_t T_{\min(\bar d,2)}=A_t U_{\bar d}.
+\]
+Adding the self-coordinate bound proves the upper inequality. The lower one is \cref{thm:repaired-metric}. Integrating these inequalities against any balanced outer coupling and then taking infima gives the assertion for probability measures.
+
+For $G_+$ and $G_-$ at radius one, the repaired direct cost starts at two and increases by exactly one at each lift. Thus $D_L/\bar D_L=2(3/2)^L/(2+L)$ for this fixed pair. It tends to infinity.
+\end{proof}
+In particular, the unrepaired cost has the same zero pairs and convergent sequences as the repaired metric on the graph quotient at fixed depth, despite failing the triangle inequality.
+
+An alternative retains forced transport and changes the unit price. Let $T^\lambda_d$ charge $\lambda>0$ per unit of unmatched mass. If $\operatorname{diam}(K,d)\le2\lambda$, then $T^\lambda_d=\lambda T_{d/\lambda}=\lambda U_{d/\lambda}$, again a metric of diameter at most $2\lambda$ inducing weak convergence. The condition is necessary on the entire subprobability space: the route $\delta_x,0,\delta_y$ costs $2\lambda$. For $r>0$ the explicit price $\lambda_t=2^{t-1}r$ suffices at every lift. Indeed the input diameter starts at $2r$; if it is at most $2\lambda_t$, the new product diameter is at most $4\lambda_t=2\lambda_{t+1}$. The prices need not be minimal. The half-diameter threshold already appears for finite histograms in \citet[Section~3]{PeleWerman2009}. In the graph setting, the cemetery isometry of \citet[Appendix~C.2.2, Lemma~20]{BokerEtAl2023} assumes ground diameter at most one for unit price. This is a sufficient restriction. Appendix~E.3 of \citet{rauchwerger2025attributed} invokes the earlier transport result. This citation supplies no diameter-free conclusion for the growing recursive ground.
+
+\subsection{Output sensitivity requires magnitude bounds}
+
+The architecture extends naturally to the representation spaces by
+\[
+h_0(\alpha)=\phi_0(\alpha),\qquad
+h_t(\alpha,\mu)=\phi_t\!\left(h_{t-1}(\alpha),\int h_{t-1}\,d\mu\right),
+\qquad
+\mathcal F_L(\mu)=\psi\!\left(\int h_L\,d\mu\right).
+\]
+These maps are bounded and continuous in the product/weak* topology at every fixed depth. Their finite-graph evaluations agree with \eqref{eq:normalized-architecture}.
+
+Theorem~4 of the cited version states a sensitivity constant depending only on depth and the Lipschitz constants of the update functions \citep[p.~12]{rauchwerger2025attributed}. Such dependence is insufficient when arbitrary biases are allowed. Take zero input attributes and the one-layer scalar model
+\[
+\phi_0(x)=b,\qquad \phi_1(s,t)=t,\qquad \psi(z)=z.
+\]
+The three Lipschitz constants are $0,1,1$, independently of $b$. The outputs on $K_2$ and the edgeless two-vertex graph are $b/2$ and zero, while their order-one cost is $1/2$. Any inequality $|F(K_2)-F(E)|\leq C D_1(K_2,E)$ requires $C\geq|b|$. Thus the constant must account for feature magnitudes or biases as well as slopes. This is a defect in the stated dependence: the source's own proof already bounds hidden-state magnitudes and invokes a bounded Lipschitz norm \citep[Appendices~H.1--H.2, Lemma~11]{rauchwerger2025attributed}. The following constants make that dependence explicit.
+
+\begin{proposition}[Sensitivity with explicit constants]
+Use Euclidean norms and put $a_t=\operatorname{Lip}(\phi_t)$, $b_t=\|\phi_t(0)\|_2$, and $a_\psi=\operatorname{Lip}(\psi)$. Define
+\[
+ B_0=ra_0+b_0,\qquad B_t=\sqrt2\,a_tB_{t-1}+b_t,
+ \qquad C_0=a_0,\qquad C_t=a_t\max\{C_{t-1},B_{t-1}\}.
+\]
+Then $\|h_t\|_\infty\leq B_t$ and
+\[
+\|h_t(\alpha)-h_t(\beta)\|_2\leq C_t d_t(\alpha,\beta).
+\]
+For probability measures $\mu,\nu$ on $\mathcal H_L$,
+\[
+\|\mathcal F_L(\mu)-\mathcal F_L(\nu)\|_2
+\leq a_\psi C_L T_{d_L}(\mu,\nu),
+\qquad
+\|\mathcal F_L(\mu)\|_2\leq a_\psi B_L+\|\psi(0)\|_2.
+\]
+\end{proposition}
+\begin{proof}
+A subprobability integral of vectors with norm at most $B$ has norm at most $B$. Concatenating the self vector and this integral gives norm at most $\sqrt2 B$, which proves the recurrence for $B_t$.
+
+Suppose $\|h\|_\infty\leq B$ and $\|h(x)-h(y)\|_2\leq C d(x,y)$. When $\mu(K)\leq\nu(K)$, every admissible coupling has residual $\eta=\nu-\gamma_2\geq0$. Hence
+\begin{align*}
+\left\|\int h\,d\mu-\int h\,d\nu\right\|_2
+&\leq C\int d(x,y)\,d\gamma(x,y)+B|\mu(K)-\nu(K)|\\
+&\leq\max\{C,B\}\left(\int d(x,y)\,d\gamma(x,y)+|\mu(K)-\nu(K)|\right).
+\end{align*}
+Taking the infimum over $\gamma$ gives the aggregate bound. The self-state difference is at most $C_{t-1}d_{t-1}$; the norm of the concatenated differences is at most their sum. Applying $a_t$ and \eqref{eq:recursive-cost} proves the recurrence for $C_t$. At graph readout the two measures have equal mass, so the residual term vanishes and the coefficient is $C_L$. The output norm bound follows by comparison with $\psi(0)$.
+\end{proof}
+
+\begin{corollary}[Sensitivity for the repaired metric]\label[corollary]{cor:repaired-sensitivity}
+With the same constants, $\|h_t(\alpha)-h_t(\beta)\|_2\le C_t\bar d_t(\alpha,\beta)$ and $\|F(G)-F(H)\|_2\le a_\psi C_L\bar D_L(G,H)$.
+\end{corollary}
+\begin{proof}
+For a subplan $\gamma$ decompose the difference of integrals into the transported difference and the two residual integrals. Their norms sum to at most $C\int\bar d\,d\gamma+B(|\mu|+|\nu|-2|\gamma|)$ if $h$ has slope $C$ and size $B$. Take the infimum and repeat the preceding induction. At final readout the balanced plan has no residual. This proves the stronger estimate directly; it would not follow merely from $\bar d_t\le d_t$.
+\end{proof}
+For the priced repair the coefficient at a lift becomes $\max(C_{t-1},B_{t-1}/\lambda_t)$ before applying the update slope. Even after the unit-price repair the distance in the bias example is $1/2$; the magnitude dependence cannot be dropped.
+
+\subsection{Normalization determines structural sensitivity}
+
+The factor $1/n$ in \eqref{eq:normalized-architecture} also has consequences independent of the transport construction.
+
+\begin{proposition}[Sparse structural contribution]
+Compare a graph $G_n$ and the edgeless graph $E_n$ on the same $n\geq1$ vertices, with identical attributes in one fixed ball $B_r^p$. Allow adjacency weights $A_{vu}\in[0,1]$ in the aggregation of \eqref{eq:normalized-architecture}. Fix the depth and bound all slopes and biases independently of $n$. With $\rho_n=n^{-2}\sum_{vu}A_{vu}$,
+\[
+\|F(G_n)-F(E_n)\|_2
+\leq a_\psi\rho_n\sum_{s=1}^L B_{s-1}\prod_{j=s}^L a_j.
+\]
+\end{proposition}
+\begin{proof}
+Let $e_t=n^{-1}\sum_v\|h_v^t(G_n)-h_v^t(E_n)\|_2$. The shared attributes give $e_0=0$. The aggregate in $E_n$ is zero, while that in $G_n$ has norm at most $B_{t-1}n^{-1}\sum_u A_{vu}$. Thus
+\[
+e_t\leq a_t(e_{t-1}+B_{t-1}\rho_n).
+\]
+Unrolling the recurrence and applying the readout slope gives the result.
+\end{proof}
+
+For instance, on the cycle $C_n$ ($n\geq3$), take constant unit attributes, one scalar layer that returns only the normalized aggregate, and an identity readout. Its graph output is $2/n$, versus zero after deletion of all edges. Dividing instead by the degree, with zero for an empty neighborhood, gives one on the cycle for every $n$. This distinction is visible before taking any limit.
+
+For uniformly bounded-degree graphs, $\rho_n=O(1/n)$: the structural contribution relative to an edgeless graph with the same attributes tends to zero. Attribute differences remain, and the statement is neither an over-smoothing nor an over-squashing theorem. Recomputed degree features, growing depth or parameters, and different normalizations change its hypotheses. In particular, it does not establish a failure on a fixed collection of small molecules.
+
+\begin{proposition}[Blow-up invariance]
+For a nonempty finite loop-free graph, replace each vertex by $k\geq1$ clones with the same attributes, and replace each original edge by all edges between its two clone classes. With fixed parameters, \eqref{eq:normalized-architecture} has the same graph output before and after this transformation.
+\end{proposition}
+\begin{proof}
+Each clone initially has the original vertex's hidden state. If this equality holds at depth $t-1$, the clone receives $k$ copies of each original neighbor state and divides their sum by $kn$. Its normalized aggregate and self state equal the original vertex's. Induction preserves the equality, and the factor $k$ also cancels in mean readout.
+\end{proof}
+
+Identically featured edgeless graphs of any positive order consequently have identical outputs. Universal approximation must respect this representation equivalence: it cannot mean approximation of every invariant graph function, including arbitrary cardinality dependence. The blow-up transformation is an abstract graph operation and need not respect chemical valence or molecular identity.
+
+\subsection{Remaining conditions for approximation and learning}
+
+In the proof of converse continuity, a model-class bound is fixed before an arbitrary separating network is invoked; the displayed argument does not show that the witness satisfies that bound \citep[Theorem~5 and Appendix~I.2, pp.~12, 61]{rauchwerger2025attributed}. There is a conditional way around this step. At a fixed depth $L$, suppose a family of continuous readouts with finite sensitivity constants separates the points of the compact space $\mathcal P(\mathcal H_L)$. For $\varepsilon>0$, pairs at repaired distance at least $\varepsilon/A_L$ form a compact set. Each such pair has a separating readout whose output gap stays above half its value on an open neighborhood. Finitely many neighborhoods cover the set. Take a common sensitivity bound larger than the finitely many constants and a positive tolerance smaller than every selected half-gap. If the set is empty, the conclusion is immediate. By \cref{prop:fixed-depth-costs}, agreement within that tolerance for all readouts under the common bound implies forced cost at most $\varepsilon$. This explains the quantifier step; separation by the specified network class still requires its own proof.
+
+The graph-readout class displayed on p.~13 has range in $B_r^1$, whereas the following density statement concerns all continuous real-valued targets. Under this literal range restriction, the constant target $r+1$ has uniform distance at least one from every readout. Allowing unrestricted real outputs changes the class. A different issue in the algebra argument has a direct repair: on attained pairs in $[-M,M]^2$, multiplication agrees with $(u,v)\mapsto c_M(u)c_M(v)$, where $c_M$ clips to $[-M,M]$. This extension has global Euclidean Lipschitz constant at most $\sqrt2\,M$ by expanding the product difference \citep[Theorem~6 and Lemma~12, pp.~13, 59--60]{rauchwerger2025attributed}. These observations do not establish an unrestricted density theorem.
+
+The finite-measure transport identity used in the computation argument omits the unmatched-mass term. For the zero measure and a unit Dirac measure, its displayed left side is one and its right side is zero \citep[Lemma~5, pp.~49--50]{rauchwerger2025attributed}. Under pushforward the two total masses are unchanged, so their absolute difference must also appear on the reduced side. The discrepancy in this identity does not determine what a particular implementation computes. The authors' reported complexity $O(LN^5\log N)$, where $N$ is the larger graph order, describes the stated sequence of transport subproblems. Its interpretation requires a consistent transport formula and separate accounting for feature dimension and numerical precision \citep[Theorem~3, p.~9 and Appendix~F]{rauchwerger2025attributed}.
+
+\Cref{prop:fixed-depth-costs} transfers convergence at fixed depth. A cover by repaired balls of radius $\varepsilon/A_L$ is also a cover by forced-cost balls of radius $\varepsilon$ with the same centers. Neither observation evaluates a covering number or proves that a prescribed network class separates representations. A compactness-and-separation proof for graphons must identify a compact image or quotient and verify separation there. The authors distinguish targets on all representation distributions from targets on graphon-signals. Theorem~7 itself concerns the latter space. Restricting its approximants to finite graphs covers restrictions of such targets; density alone does not extend every continuous target from a nonclosed finite-graph subspace to its completion \citep[Theorem~7 and Appendix~I.3, pp.~14, 62]{rauchwerger2025attributed}. Likewise, the generalization argument assumes independent, identically distributed graph--label examples, fixed depth, uniform slope and bias bounds, a suitable Lipschitz loss, and finite covering numbers. To use the bound quantitatively one must evaluate a covering estimate at the required radius, specify a generalized inverse for the covering expression, and match the norm bound to the label set: one-hot labels have Euclidean norm one, whereas the full set $\{0,1\}^K$ has maximum norm $\sqrt K$. The source leaves the relevant covering numbers unknown, so the result supplies no evaluated numerical guarantee for the present tasks \citep[Theorem~8, pp.~14--15; Appendix~K, pp.~63--68]{rauchwerger2025attributed}.
+
+\subsection{Target compatibility and application scope}
+
+Even a correct output-sensitivity bound is useful for prediction only when target variation is compatible with the chosen graph geometry.
+
+\begin{proposition}[Target compatibility]
+For scalar targets $y_a,y_b$, suppose $|F(a)-F(b)|\leq K D(a,b)$ with finite $K\geq0$ and $D(a,b)\geq0$. Then
+\[
+\max\{|y_a-F(a)|,|y_b-F(b)|\}
+\geq\frac12\big(|y_a-y_b|-K D(a,b)\big)_+.
+\]
+\end{proposition}
+\begin{proof}
+The triangle inequality on the real line gives
+\[
+|y_a-y_b|\leq|y_a-F(a)|+K D(a,b)+|F(b)-y_b|.
+\]
+Rearranging and bounding the two residuals by twice their maximum proves the claim.
+\end{proof}
+
+No triangle inequality for $D$ is needed. A close-graph, large-target-gap pair can expose an incompatibility between smooth prediction and the observed target, but it cannot identify the cause without further evidence. For solubility, molecular identity, units, pH, temperature, and measurement uncertainty must be resolved before attributing the discrepancy to an architecture.
+
+The three applications also require different extensions of \eqref{eq:normalized-architecture}. Encoding a traffic history as a vertex attribute does not provide a causal observation model, a node-specific forecast head, directed road semantics, or a generalization theorem for successive forecast origins. Encoding interactions as a bipartite graph does not provide user--item scores, candidate eligibility, or a ranking loss. Solubility is closer to graph-level prediction, but bond types, sparse molecular structure, regression losses, assay conditions, and distribution shift remain consequential assumptions. None of these tasks becomes an i.i.d. graph-classification problem merely through a graph encoding.
+
+The source's experiments are illustrative classification and representation comparisons, including nearest-neighbor prediction on MUTAG and output-distance comparisons for randomly initialized networks. They do not evaluate traffic forecasting, future recommendation, or solubility. In their stochastic block model experiments the authors report a slight weakening of correlation with increasing depth and more variable results for noisy attributes; they offer the noise as a possible explanation. A finite collection of random networks does not establish an all-network converse. For a fixed network and common normalization, the maximum observed ratio $\|F(a)-F(b)\|/D(a,b)$ over pairs with $D(a,b)>0$ bounds the global sensitivity constant only from below, when a finite constant exists. Sampling several networks in the same normalized class likewise gives only a lower bound on the class supremum \citep[Appendix~M, pp.~70--75]{rauchwerger2025attributed}. These distinctions preserve the role of the framework as a mathematical research direction while keeping its application claims within their actual assumptions.

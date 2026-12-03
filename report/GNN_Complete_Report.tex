@@ -1,0 +1,125 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,mathrsfs,bm}
+\usepackage{booktabs,longtable,array,tabularx,ragged2e}
+\usepackage{enumitem,microtype,xcolor,fancyhdr,graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+\usepackage{listings}
+\usepackage[authoryear,round]{natbib}
+\usepackage[unicode,colorlinks=true,linkcolor=blue!40!black,citecolor=blue!40!black,urlcolor=blue!40!black]{hyperref}
+\usepackage{xurl}
+\usepackage[capitalize,nameinlink,noabbrev]{cleveref}
+\hypersetup{
+  pdftitle={Graph Neural Networks: Mathematical Foundations, Architectural Comparisons, and Applications},
+  pdfauthor={Nguyen Quan Ba Hong},
+  pdfsubject={A synthesis report on the mathematics of graph neural networks and three applications},
+  pdfkeywords={graph neural networks, Weisfeiler--Leman, expressivity, equivariance, graph transformers, generalization}}
+
+%------------------------------------------------------------------------------
+% Theorem-like environments (one shared counter, numbered within sections)
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\crefname{proposition}{Proposition}{Propositions}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\crefname{definition}{Definition}{Definitions}
+\crefname{example}{Example}{Examples}
+\crefname{remark}{Remark}{Remarks}
+\crefname{equation}{Eq.}{Eqs.}
+\crefname{appendix}{Appendix}{Appendices}
+\crefname{lstlisting}{Listing}{Listings}
+
+%------------------------------------------------------------------------------
+% Notation (see Appendix A and NOTATION.md)
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Nat}{\mathbb{N}}
+\newcommand{\Arcs}{\mathcal{A}}
+\newcommand{\Rel}{\mathcal{R}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\enc}{\operatorname{enc}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Exp}{\mathbb{E}}
+\newcommand{\mbar}{\bar m}
+\newcommand{\Sym}{\mathfrak{S}}
+
+%------------------------------------------------------------------------------
+% Layout
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{3em}
+\AtBeginDocument{\setlength{\LTcapwidth}{\textwidth}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.17}
+\setlist{itemsep=2pt,topsep=4pt}
+\allowdisplaybreaks[1]
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily Graph neural networks}
+\fancyhead[R]{\small\sffamily Mathematical foundations and applications}
+\fancyfoot[C]{\thepage}
+\renewcommand{\bibsection}{\section*{References}\addcontentsline{toc}{section}{References}}
+
+% Code listings (ASCII only)
+\lstdefinestyle{py}{language=Python,basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!55!black}\bfseries,commentstyle=\color{green!35!black}\itshape,
+  stringstyle=\color{red!50!black},showstringspaces=false,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!25},xleftmargin=1.6em,framexleftmargin=1.4em,
+  numbers=left,numberstyle=\tiny\color{black!50},breaklines=true,aboveskip=0.6em,belowskip=0.4em}
+\lstdefinestyle{pyrange}{style=py,rangebeginprefix={\#\ >>>\ },rangeendprefix={\#\ <<<\ },includerangemarker=false}
+
+% TikZ styles shared by the figures
+\tikzset{
+  vtx/.style={circle,draw=black!70,fill=white,inner sep=0pt,minimum size=6.5mm,font=\small},
+  box/.style={draw=black!55,rounded corners=2pt,fill=#1,align=left,inner sep=4pt,font=\small},
+  box/.default={black!3},
+  arc/.style={-{Stealth[length=2.2mm]},thick},
+}
+
+\title{\vspace{-1cm}\textbf{Graph Neural Networks}\\[0.5em]
+\Large Mathematical Foundations, Architectural Comparisons,\\ and Applications}
+\author{Nguyen Quan Ba Hong\footnote{University of Management and Technology, Ho Chi Minh City, No. 2, 60CL Street, Quarter 19, Cat Lai Ward, Thu Duc City, Ho Chi Minh City 700000, Vietnam\\E-mail: {\tt hong.nguyenquanba@umt.edu.vn, nguyenquanbahong@gmail.com}}}
+\date{Research report, December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+A graph neural network can respect every relabelling of its input and still discard a distinction on which the target depends. We study this gap for vertex messages, directed bonds, higher-order states, graph attention and geometric updates. Four calculations connect the underlying mathematics to prediction: the sharp scalar error from pooling a stochastic propagation operator by cells; the shortlist sizes compatible with a tie symmetry; the optimal error when one bit crosses a cut before the query is known; and the best uniform fit of a scalar readout at prescribed Lipschitz slope. A hierarchical transport example distinguishes a triangle inequality from a topology: forcing mass to move violates the former on two-vertex graphs, yet at fixed depth and bounded attribute radius it gives the same convergent sequences as a distance that permits deletion. We relate these distinctions to speed forecasting, recommendation and aqueous solubility. On the full panel of 1,128 ESOL records, three rounds of typed colour refinement distinguish 1,115 classes under the specified encoding. Each of the thirteen remaining pairs consists of isomorphic attributed graphs; six pairs disagree in their recorded responses. Over all predictions constant on these classes, the minimum RMSE is approximately $0.02278$ and the minimum worst absolute error is $0.515$ log units. These are attainable errors on the measured panel, not test errors. Programs in Python, C and C++ reproduce selected calculations.
+\end{abstract}
+\noindent\textbf{Keywords:} graph neural networks; equivariance; Weisfeiler--Leman refinement; expressivity; graph transformers; generalization; applications.
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+
+\input{introduction}
+\input{framework}
+\input{logic}
+\input{transformers}
+\input{generalization}
+\input{case_study}
+\input{applications}
+\input{discussion}
+
+\appendix
+\input{notation}
+\input{code_appendix}
+\input{source_notes}
+
+\clearpage
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}}
+\end{document}

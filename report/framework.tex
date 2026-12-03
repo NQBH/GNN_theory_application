@@ -1,0 +1,412 @@
+\section{Graphs, information and prediction targets}\label{sec:framework}
+
+We fix the graph, the information it carries and the prediction target. Directed bonds, tuples and spatial coordinates require different state spaces or additional symmetry actions in \cref{sec:architectures}.
+
+\begin{definition}[Attributed directed multigraph]\label[definition]{def:multigraph}
+An \emph{attributed directed multigraph} is a tuple
+\[
+G=(V,\Arcs,s,t,\tau_V,\tau_\Arcs,X,X^\Arcs,x_G),
+\]
+where $V$ is a finite set of $n$ vertices; $\Arcs$ is a finite set of $m$ arcs; $s,t\colon\Arcs\to V$ give the sender $s(a)$ and the receiver $t(a)$ of each arc; $\tau_V$ assigns a type to each vertex and $\tau_\Arcs\colon\Arcs\to\Rel$ a relation type to each arc; $X\in\R^{n\times d_x}$ has rows $x_v$ (vertex attributes); $X^\Arcs\in\R^{m\times d_e}$ has rows $e_a$ (arc attributes); and $x_G\in\R^{d_G}$ is a graph-level attribute. Parallel arcs and loops ($s(a)=t(a)$) are allowed and counted separately.
+\end{definition}
+
+Arcs, not edges, are the primitive objects because messages travel in one direction. An undirected simple graph $(V,E)$ is the special case in which every edge $\{v,w\}\in E$ contributes the two arcs $v\to w$ and $w\to v$, with the same type and attribute.
+
+\begin{example}[A molecule]\label[example]{ex:molecule-multigraph}
+The heavy atoms of ethanol, C--C--O, form a multigraph with $n=3$ vertices of types C, C, O. Its two single bonds give $m=4$ arcs of the relation type ``single'', and a bond attribute such as aromaticity or ring membership is copied onto both arcs of a bond. A road network is described the same way, with sensors as vertices and directed road segments as arcs; there one-way streets make the arc set genuinely asymmetric.
+\end{example}
+
+\begin{definition}[Relation adjacency]\label[definition]{def:relation-adjacency}
+Given real arc weights $(w_a)_{a\in\Arcs}$ (nonnegative whenever degrees are used to normalize probabilities), the \emph{relation-$r$ adjacency} $A_r\in\R^{n\times n}$ has entries
+\[
+(A_r)_{vw}=\sum_{a:\ t(a)=v,\ s(a)=w,\ \tau_\Arcs(a)=r}w_a ,
+\]
+and $A=\sum_{r\in\Rel}A_r$. Rows are indexed by receivers. We write $D_{\mathrm{in}}=\diag(A\one)$ and $D_{\mathrm{out}}=\diag(A^\top\one)$ for the weighted in- and out-degree matrices, and $N(v)$, $N_r(v)$ for the senders of arcs into $v$ (restricted to relation $r$ in the second case). An arc-indexed sum always retains multiplicity; a displayed neighbour-set sum assumes one arc per relevant ordered pair and relation, unless stated otherwise.
+\end{definition}
+
+\begin{remark}\label[remark]{rem:collapse}
+The matrices $A_r$ forget the individual arcs: their attributes, and how a weight is split among parallel arcs. For sum aggregation, a sufficient condition for collapsing parallel arcs is
+$m_a=w_a\phi_r(h_{t(a)},h_{s(a)})$. The pair contributes exactly $(A_r)_{vw}\phi_r(h_v,h_w)$. Unit weights record multiplicities, so messages of the form $g(w_a)\phi_r(h_v,h_w)$ are recoverable for any $g$ on that restricted domain. With arbitrary weights this fails in general: two parallel arcs of weight one and one arc of weight two both give $(A_r)_{vw}=2$, yet the sums of squared weights are two and four. Thus a matrix implementation must specify the arc statistics it retains.
+\end{remark}
+
+The \emph{observed graph} records relations between entities. The \emph{state carrier} indexes the hidden states; the \emph{communication graph} specifies which states exchange messages. A transformer with global vertex attention permits all pairs to communicate even when the observed graph is sparse. A molecular network may store states on directed bonds although chemical bonds are undirected. A tuple may contain nonadjacent or repeated vertices. These choices change where computations take place without changing the observations (\cref{fig:carriers}).
+
+\subsection{Graph construction and information}\label{sec:construction}
+
+When a graph is constructed from observations, write $G=\Gamma_\eta(O)$, where $O$ denotes the raw observations and $\eta$ the fitted state of the construction: entity resolution, standardization of features, the choice and weighting of edges, normalization, and masks. The constructor and its fitted state belong to the model specification as much as the network does.
+
+\begin{proposition}[A deterministic construction adds no information]\label[proposition]{prop:construction-information}
+Let $O$ be a random element of a measurable space and $\Gamma$ a measurable map. Then $\sigma(O,\Gamma(O))=\sigma(O)$.
+\end{proposition}
+\begin{proof}
+$O$ is a coordinate of the pair, so $\sigma(O)\subseteq\sigma(O,\Gamma(O))$. Both coordinates are $\sigma(O)$-measurable, the second because $\Gamma$ is measurable, which gives the reverse inclusion.
+\end{proof}
+
+The proposition is about information, not about learning. A graph computed from the observations alone can make their information easier to use: a $k$-nearest-neighbour graph computed from sensor coordinates contained in $O$ lets a two-layer network combine readings from nearby sensors without having to learn which sensors are nearby. A construction can therefore change approximation, optimization, sample efficiency and cost while leaving the information unchanged. If the construction uses fitted state $\eta$, such as statistics of a training period or an estimated correlation graph, the input is the pair $(O,\eta)$, which can carry more information than $O$; then $\eta$ must be available whenever predictions are made.
+
+For forecasting, availability has a time index.
+
+\begin{definition}[Non-anticipating forecast]\label[definition]{def:nonanticipating}
+Let $(\mathcal F_t)_t$ be the filtration of information available at time $t$. A forecast $\widehat Y_t$ is \emph{non-anticipating} if it is $\mathcal F_t$-measurable.
+\end{definition}
+
+Availability, not event time, decides membership in $\mathcal F_t$: a reading time-stamped before $t$ but delivered after $t$ is not in $\mathcal F_t$. The normalization statistics, estimated graph and selected parameters used must already be available at the origin. A model fitted before evaluation can remain fixed; it need not be refitted at each $t$. For a randomized forecast include the permitted randomization available at $t$ in the information space.
+
+\begin{example}[Leakage through normalization]\label[example]{ex:normalization-leakage}
+Standardizing each sensor with the mean and variance of its whole series, test period included, makes the input at time $t$ depend on future readings. This can violate $\mathcal F_t$-measurability even when the network only reads earlier normalized values: two continuations of the same observed prefix can give different normalized inputs and different forecasts. An output that ignores those inputs may, of course, remain measurable.
+\end{example}
+
+Non-anticipation and permutation equivariance (\cref{sec:message-passing}) are logically independent. A model that reads future readings can be perfectly equivariant, and a model that uses a fitted sensor table can be non-anticipating and still fail equivariance if sensor labels are permuted without transporting the table.
+
+\subsection{Three graph regimes}\label{sec:regimes}
+
+The three tasks differ in their prediction units and output spaces.
+\begin{itemize}
+\item \emph{Speed forecasting.} The input is a history window $X_{t-T_{\mathrm{in}}+1:t}\in\R^{T_{\mathrm{in}}\times n\times d_x}$ on a fixed sensor graph, and the target is $Y_t\in\R^{n\times J}$ at horizons $\delta_1<\dots<\delta_J$. Relabelling acts on the sensor axis and leaves the time axis fixed.
+\item \emph{Recommendation.} The observed graph is bipartite, with vertex set $V=\mathcal U_t\sqcup\mathcal I_t$ of the $n_{\mathcal U}$ users and $n_{\mathcal I}$ items known at the cutoff $t$. A predictor returns a score matrix $\widehat Y\in\R^{n_{\mathcal U}\times n_{\mathcal I}}$ with evaluation restricted to eligible user--item pairs, which may include pairs without an observed edge.
+\item \emph{Solubility.} Each example is a whole attributed molecular graph of variable size with one scalar target. The atoms of a molecule are not separate labelled examples.
+\end{itemize}
+
+Forecasting and recommendation are \emph{transductive} in the identities of sensors, users and items but held out in time; solubility is \emph{inductive}, since the test molecules are new graphs. A shared local update with size-independent features and head can be evaluated at different graph orders; an identity table or a size-specific decoder may prevent this. Even for the shared update, whether it predicts well there is a statistical question that the architecture does not settle. Measured coordinates can distinguish molecules that the supplied two-dimensional representation does not. A conformer generated deterministically from that same representation adds no information in the sense of \cref{prop:construction-information}, although it can change the functions a given architecture can readily compute. Comparisons with geometric networks (\cref{sec:egnn}) must specify how the coordinates were obtained.
+
+\section{Message passing and symmetry}\label{sec:message-passing}
+
+In the formulation of \citet[\S2, Eqs.~1--3]{GilmerEtAl2017}, a message may already depend on an edge feature. The graph-network block of \citet[\S3.2.2, Eq.~1]{BattagliaEtAl2018} updates edge, vertex and global states. Here only vertex states evolve: relation types, arc attributes and a graph-level attribute condition the updates.
+
+\begin{definition}[Typed message passing]\label[definition]{def:typed-mp}
+Fix a depth $L$, state widths $d_0,\dots,d_L$, message widths $q_0,\dots,q_{L-1}$ and an enumeration $r_1,\dots,r_{|\Rel|}$ of the relation types. A \emph{typed message-passing network} consists of an encoder $\enc_\tau\colon\R^{d_x}\to\R^{d_0}$ for each vertex type $\tau$, a message map $\phi^{(\ell)}_r\colon\R^{2d_\ell+d_e+d_G}\to\R^{q_\ell}$ for each layer $\ell$ and relation $r$, and an update map $\psi^{(\ell)}_\tau\colon\R^{d_\ell+|\Rel|q_\ell+d_G}\to\R^{d_{\ell+1}}$ for each layer and vertex type. On a multigraph $G$ it computes, for $\ell=0,\dots,L-1$,
+\begin{subequations}\label{eq:typed-mp}
+\begin{align}
+h_v^{(0)}&=\enc_{\tau_V(v)}(x_v), \label{eq:typed-mp-enc}\\
+m_a^{(\ell)}&=\phi^{(\ell)}_{\tau_\Arcs(a)}\bigl(h_{t(a)}^{(\ell)},h_{s(a)}^{(\ell)},e_a,x_G\bigr), \label{eq:typed-mp-msg}\\
+\mbar_{v,r}^{(\ell)}&=\sum_{a:\ t(a)=v,\ \tau_\Arcs(a)=r}m_a^{(\ell)}, \label{eq:typed-mp-agg}\\
+h_v^{(\ell+1)}&=\psi^{(\ell)}_{\tau_V(v)}\bigl(h_v^{(\ell)},\mbar_{v,r_1}^{(\ell)},\dots,\mbar_{v,r_{|\Rel|}}^{(\ell)},x_G\bigr), \label{eq:typed-mp-upd}
+\end{align}
+\end{subequations}
+where an empty sum is the zero vector of the message space. In single-vertex formulas $h_v,m_a$ are column vectors; row $v$ of $H$ stores $h_v^\top$, and similarly for the message matrix. We collect the states and messages in matrices $H^{(\ell)}\in\R^{n\times d_\ell}$ and $M^{(\ell)}\in\R^{m\times q_\ell}$.
+\end{definition}
+
+\Cref{fig:typed-mp} draws one layer. Type-specific state widths are possible if each relation map accepts its sender and receiver types and returns messages of the width expected by the receiving update.
+
+For the weighted graph convolution of \cref{eq:gcn}, add one unit loop per vertex, retaining all original arcs and weights. Let $\tilde w_a$ be the weight of each augmented arc and $\tilde d_v=\sum_{a:\,t(a)=v}\tilde w_a$. Store $e_a=\tilde w_a/\sqrt{\tilde d_{t(a)}\tilde d_{s(a)}}$, send $e_a h_{s(a)}$, and take $\sigma(W^\top\mbar_v)$. Summing these coefficients over parallel arcs gives the corresponding matrix entry of $\widetilde D^{-1/2}\widetilde A\widetilde D^{-1/2}$. For two vertices joined by a single edge of weight two, both augmented degrees equal three: the neighbour contributes $2/3$ of its state and the unit loop contributes $1/3$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  r1/.style={arc,blue!60!black},
+  r2/.style={arc,red!60!black,dashed},
+  msg/.style={draw=#1,rounded corners=1.5pt,fill=white,font=\small,inner sep=3pt,minimum width=11mm},
+  sum/.style={draw=#1,circle,inner sep=1.2pt,font=\small,fill=white},
+  upd/.style={draw=black!60,rounded corners=2pt,fill=green!6,font=\small,align=center,inner sep=4pt}]
+% (a) the arcs entering v
+\node[vtx] (v) at (3.3,1.7) {$v$};
+\node[vtx] (w1) at (0.4,3.2) {$w_1$};
+\node[vtx] (w2) at (0.4,1.7) {$w_2$};
+\node[vtx] (w3) at (0.4,0.2) {$w_3$};
+\draw[r1] (w1) -- node[above,sloped,font=\scriptsize]{$a_1$} (v);
+\draw[r1] (w2) to[bend left=16] node[above,font=\scriptsize]{$a_2$} (v);
+\draw[r2] (w2) to[bend right=16] node[pos=0.3,below,font=\scriptsize]{$a_3$} (v);
+\draw[r2] (w3) -- node[pos=0.62,below,sloped,font=\scriptsize]{$a_4$} (v);
+\draw[arc,black!30] (v) to[bend left=50] (w3);
+\node[font=\small] at (1.85,-0.75) {(a) arcs entering $v$};
+\draw[r1] (0.0,-1.35) -- (0.6,-1.35) node[right,black,font=\scriptsize]{relation $r_1$};
+\draw[r2] (2.5,-1.35) -- (3.1,-1.35) node[right,black,font=\scriptsize]{relation $r_2$};
+% (b) the computation at v
+\node[msg=blue!60!black] (m1) at (6.4,3.3) {$m_{a_1}$};
+\node[msg=blue!60!black] (m2) at (6.4,2.5) {$m_{a_2}$};
+\node[msg=red!60!black]  (m3) at (6.4,1.0) {$m_{a_3}$};
+\node[msg=red!60!black]  (m4) at (6.4,0.2) {$m_{a_4}$};
+\node[sum=blue!60!black] (s1) at (8.2,2.9) {$\Sigma$};
+\node[sum=red!60!black]  (s2) at (8.2,0.6) {$\Sigma$};
+\draw[arc,blue!60!black] (m1) -- (s1); \draw[arc,blue!60!black] (m2) -- (s1);
+\draw[arc,red!60!black] (m3) -- (s2);  \draw[arc,red!60!black] (m4) -- (s2);
+\node[upd] (psi) at (11.0,1.75) {$\psi_{\tau_V(v)}$};
+\draw[arc] (s1) -- node[above,sloped,font=\scriptsize]{$\mbar_{v,r_1}$} (psi);
+\draw[arc] (s2) -- node[below,sloped,font=\scriptsize]{$\mbar_{v,r_2}$} (psi);
+\node[font=\small] (hin) at (11.0,3.45) {$h_v^{(\ell)},\,x_G$};
+\draw[arc] (hin) -- (psi);
+\node[font=\small] (hout) at (13.3,1.75) {$h_v^{(\ell+1)}$};
+\draw[arc] (psi) -- (hout);
+\node[font=\scriptsize,align=center] at (6.4,4.15) {$m_a=\phi_{\tau_\Arcs(a)}(h_v,h_{s(a)},e_a,x_G)$};
+\node[font=\small] at (9.6,-0.75) {(b) computation at $v$};
+\end{tikzpicture}
+\caption{One layer of typed message passing (\cref{def:typed-mp}). (a) The arcs entering $v$ carry two relation types; $w_2$ sends two parallel arcs. The grey arc leaves $v$ and plays no part in $v$'s update. (b) Each arc computes a message from the states at its ends, its own attribute and the graph attribute; messages are summed per relation, and the update combines the old state with the per-relation sums.}
+\label{fig:typed-mp}
+\end{figure}
+
+\subsection{Relabelling and equivariance}\label{sec:relabelling}
+
+Vertices and arcs are stored in some order, and that order carries no meaning. A relabelling changes the order and nothing else.
+
+\begin{definition}[Relabelling]\label[definition]{def:relabelling}
+A \emph{relabelling} of $G$ is a pair $(\pi,\pi_\Arcs)$ with $\pi\in\Sym_n$ and $\pi_\Arcs\in\Sym_m$. With permutation matrices defined by $(P_\pi)_{\pi(v),v}=1$ and $(P_{\pi_\Arcs})_{\pi_\Arcs(a),a}=1$, the relabelled graph $\pi\cdot G$ has
+\[
+X'=P_\pi X,\quad X^{\Arcs\prime}=P_{\pi_\Arcs}X^\Arcs,\quad s'(\pi_\Arcs(a))=\pi(s(a)),\quad t'(\pi_\Arcs(a))=\pi(t(a)),
+\]
+$\tau_V'(\pi(v))=\tau_V(v)$, $\tau_\Arcs'(\pi_\Arcs(a))=\tau_\Arcs(a)$ and $x_G'=x_G$.
+\end{definition}
+
+Types and attributes travel with their vertices and arcs; the names of the relation types and the order of feature channels stay fixed.
+
+\begin{definition}[Equivariance and invariance]\label[definition]{def:equivariance}
+A map $F$ from multigraphs to vertex arrays is \emph{equivariant} if $F(\pi\cdot G)=P_\pi F(G)$ for every relabelling; a map to arc arrays is equivariant if $F(\pi\cdot G)=P_{\pi_\Arcs}F(G)$; a map to a fixed space is \emph{invariant} if $F(\pi\cdot G)=F(G)$.
+\end{definition}
+
+\begin{proposition}[Typed message passing is equivariant]\label[proposition]{prop:typed-equivariance}
+For every depth $L$, every choice of the maps $\enc_\tau$, $\phi^{(\ell)}_r$ and $\psi^{(\ell)}_\tau$ in \cref{def:typed-mp}, and every relabelling $(\pi,\pi_\Arcs)$,
+\[
+H^{(\ell)}(\pi\cdot G)=P_\pi H^{(\ell)}(G)\quad\text{and}\quad M^{(\ell)}(\pi\cdot G)=P_{\pi_\Arcs}M^{(\ell)}(G)\quad\text{at each defined layer}.
+\]
+\end{proposition}
+\begin{proof}
+We use induction on $\ell$ and write primes for quantities computed on $\pi\cdot G$. Types and attributes travel with their vertices, so $h'^{(0)}_{\pi(v)}=\enc_{\tau_V(v)}(x_v)=h^{(0)}_v$. Suppose $h'^{(\ell)}_{\pi(v)}=h^{(\ell)}_v$ for all $v$. The arc $\pi_\Arcs(a)$ has receiver $\pi(t(a))$, sender $\pi(s(a))$, type $\tau_\Arcs(a)$ and attribute $e_a$, so \cref{eq:typed-mp-msg} gives $m'^{(\ell)}_{\pi_\Arcs(a)}=m^{(\ell)}_a$. The map $a\mapsto\pi_\Arcs(a)$ is a bijection from the relation-$r$ arcs entering $v$ onto the relation-$r$ arcs entering $\pi(v)$; reindexing the finite sum in \cref{eq:typed-mp-agg} gives $\mbar'^{(\ell)}_{\pi(v),r}=\mbar^{(\ell)}_{v,r}$, and \cref{eq:typed-mp-upd} gives $h'^{(\ell+1)}_{\pi(v)}=h^{(\ell+1)}_v$. In matrix form these identities read $H'=P_\pi H$ and $M'=P_{\pi_\Arcs}M$.
+\end{proof}
+
+\begin{remark}\label[remark]{rem:exactness}
+The proof uses no property of $\phi$ and $\psi$, so equivariance holds for every parameter value, trained or random. It is an identity in exact arithmetic. In floating-point arithmetic a reordered sum can round differently. With random sampling or dropout, transporting the realised samples or masks with the input gives pathwise equivariance for a covariant sampler or mask operation. For fresh draws one obtains equality in law if their conditional distribution also transports; a sampler biased by storage order need not even have that property. The companion checks the proposition on random multigraphs with loops, parallel arcs and several types (\cref{app:code}).
+\end{remark}
+
+A separate induction gives a locality statement. Hold graph-level attributes, the constructed arc set, all arc attributes and all parameters fixed. If a vertex $u$ has no directed path of length at most $L$ to $v$, changing $x_u$ alone cannot change $h_v^{(L)}$. At depth zero the state reads only $x_v$; each further update can add only one incoming arc to a dependency path. For the path $1\to2\to3$, a change at 1 is therefore invisible to the one-layer state at 3. With identity messages, sum aggregation and update $h^+=h+\mbar$, the second-layer state at 3 is $x_3+2x_2+x_1$: the bound is attained. Recomputing a learned graph or a global attribute after perturbing $x_u$ would test a different statement.
+
+Prediction heads inherit the symmetry.
+
+\begin{corollary}[Heads]\label[corollary]{cor:heads}
+Let $f$ be a fixed map applied to final states.
+\begin{enumerate}[label=(\roman*)]
+\item A vertex head $\widehat Y_V=(f(h_v^{(L)}))_{v\in V}$ satisfies $\widehat Y_V(\pi\cdot G)=P_\pi\widehat Y_V(G)$, and an arc head $\widehat Y_\Arcs=(f(h^{(L)}_{t(a)},h^{(L)}_{s(a)},e_a))_{a\in\Arcs}$ satisfies $\widehat Y_\Arcs(\pi\cdot G)=P_{\pi_\Arcs}\widehat Y_\Arcs(G)$.
+\item Let $G$ be bipartite with users $\mathcal U$ and items $\mathcal I$, and let $\pi$ preserve the bipartition, so that $\pi=\pi_{\mathcal U}\sqcup\pi_{\mathcal I}$. A pair head $\widehat Y_{ui}=f(h_u^{(L)},h_i^{(L)},c_{ui})$, whose pair attributes $c_{ui}$ and eligibility masks are relabelled with the graph, satisfies $\widehat Y(\pi\cdot G)=P_{\pi_{\mathcal U}}\,\widehat Y(G)\,P_{\pi_{\mathcal I}}^{\top}$.
+\item Every graph head of the form $\rho\bigl(\sum_{v\in V}\zeta_{\tau_V(v)}(h_v^{(L)}),x_G\bigr)$ is invariant.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+(i) and (ii) follow by substituting \cref{prop:typed-equivariance} into the head; (iii) follows by reindexing the sum over $V$.
+\end{proof}
+
+In (ii) the restriction to relabellings that preserve the bipartition is what makes the formula meaningful: the rows of $\widehat Y$ are indexed by users and its columns by items. In (iii) the form is a sufficient condition, not a characterization of invariant heads. Invariance, finally, is not injectivity.
+
+\begin{example}[Invariant but not injective]\label[example]{ex:invariance-not-injective}
+Mean pooling assigns the same value to the multisets $\{\!\{x\}\!\}$ and $\{\!\{x,x\}\!\}$; sum pooling separates them when $x\ne0$. Both are invariant.
+\end{example}
+
+\subsection{When can a symmetric score produce a decision?}\label{sec:equivariant-choice}
+
+A score vector can be constant on several candidates. An unordered shortlist must still name individual items. To see what is possible, fix the entire input $x$: the graph, the marked user, the eligible catalogue and any fitted information available to the selector. The \emph{orbit} of $x$ under a relabelling group $\mathfrak G$ is the set $\mathfrak Gx=\{gx:g\in\mathfrak G\}$ of its different presentations. Its \emph{stabilizer} $H_x=\{g\in\mathfrak G:gx=x\}$ consists of the symmetries that leave this particular presentation unchanged. An equivariant rule may follow a relabelling to another presentation; on returning to the same presentation it must return to the same answer.
+
+\begin{theorem}[Feasible equivariant choices on an orbit]\label{thm:equivariant-choice}
+Let a finite group $\mathfrak G$ act on inputs and on a finite set of outputs. Let $D(x)$ be the nonempty set of admissible outputs at $x$, with $D(gx)=gD(x)$. On $\mathfrak Gx$, deterministic equivariant selectors with $F(z)\in D(z)$ are in bijection with
+\[
+ D(x)^{H_x}=\{y\in D(x):hy=y\text{ for every }h\in H_x\}.
+\]
+For selectors that are equivariant in law, the corresponding choices are precisely the mixtures of uniform laws on the $H_x$-orbits in $D(x)$. In particular an equivariant law always exists.
+\end{theorem}
+\begin{proof}
+If $h\in H_x$, equivariance gives $F(x)=F(hx)=hF(x)$. Conversely, for any such fixed $y$, put $F(gx)=gy$. If $gx=g'x$, then $g'^{-1}g\in H_x$, so $gy=g'y$; the definition is independent of the presentation. It is feasible by the assumption on $D$ and equivariant by composition. The same argument transports a probability law by permuting its outcomes. To be left unchanged by $H_x$, its point masses must be constant on each output orbit; the total masses of the orbits can be any nonnegative numbers summing to one.
+\end{proof}
+
+This is the classical fixed-point description of equivariant maps out of the orbit $\mathfrak G/H_x$, restricted to feasible outputs. In the randomized statement the object transported is the law at each input; it does not specify a coupling across inputs. On a finite family closed under relabelling one chooses separately on each input orbit. This is an existence test for an unrestricted decision rule. Computing input automorphisms, or realizing the resulting rule with a given neural network, is a separate problem.
+
+\begin{corollary}[Exactly which shortlist sizes are possible]\label[corollary]{cor:orbit-shortlist}
+Consider a fixed eligible catalogue and $1\le K\le$ its size. Suppose scores transport equivariantly with the input. Let $A$ contain the items scoring strictly above the $K$th score, $B$ the items scoring exactly at that cutoff, and $k=K-|A|$. Let $B_1,\ldots,B_d$ be the orbits of $H_x$ on $B$. A deterministic equivariant choice of a score-maximizing unordered $K$-set on the input orbit exists if and only if
+\[
+ k=\sum_{j\in J}|B_j|\qquad\text{for some }J\subseteq\{1,\ldots,d\}.
+\]
+\end{corollary}
+\begin{proof}
+Every maximizing set contains $A$ and adds exactly $k$ items from $B$. Both $A$ and $B$ are preserved by $H_x$. A subset of $B$ fixed as a set contains the orbit of each of its members, and every union of orbits is fixed. Apply \cref{thm:equivariant-choice}.
+\end{proof}
+
+\begin{example}[A tie is not an automorphism]\label[example]{ex:topk-ties}
+Give five eligible items equal scores, two with an observed blue tag and three with a gold tag. Suppose the rest of the input treats all items within a tag identically. With tags available the stabilizer on the items is $\Sym_2\times\Sym_3$. The whole blue pair gives an equivariant top two; the three gold items give a top three. A top one or a top four is impossible, since neither 1 nor 4 is a subset sum of 2 and 3. If the selector sees \emph{only} the five scores, the stabilizer is $\Sym_5$ and even the deterministic top two disappears. Equal scores alone do not identify the automorphisms of the full input. Nor does a valid unordered top two give an equivariant \emph{ordered} pair: the swap of the blue items fixes their set but exchanges the two positions.
+\end{example}
+
+A random choice gives a different, sharp answer. Write $m=|B|$. Uniform sampling from its $k$-subsets transports under every relabelling and includes each item with probability $k/m$. No distribution on $k$-subsets can guarantee a larger hit probability against an unknown designated relevant item in $B$: the sum of the $m$ inclusion probabilities is exactly $k$, so their minimum is at most $k/m$. When $H_x$ acts transitively on $B$, every equivariant law has these same marginals, since an element of $H_x$ takes any one item to any other. The joint law need not be uniform. On four equally scored vertices of an unmarked square, choosing one of the two opposite pairs with equal probability never returns an adjacent pair; uniform sampling from all six pairs does so with probability $2/3$. Both laws respect the square's symmetries and include each vertex with probability $1/2$. These are guarantees for the stipulated tie decision, not estimates of a recommender's test accuracy (\cref{sec:recommendation,sec:three-transfers}).
+
+\subsection{Preprocessing and learned identities}\label{sec:preprocessing}
+
+Equivariance of the network is not enough when the graph is built from raw data; the constructor must cooperate.
+
+\begin{lemma}[Composition]\label[lemma]{lem:composition}
+Let a group $\mathfrak G$ act on raw data, on graphs and on outputs, each action written $g\cdot{}$. If $\Gamma(g\cdot O)=g\cdot\Gamma(O)$ and $f(g\cdot G)=g\cdot f(G)$ for all $g\in\mathfrak G$, then $(f\circ\Gamma)(g\cdot O)=g\cdot(f\circ\Gamma)(O)$.
+\end{lemma}
+\begin{proof}
+$(f\circ\Gamma)(g\cdot O)=f(g\cdot\Gamma(O))=g\cdot f(\Gamma(O))$.
+\end{proof}
+
+The condition is sufficient, not necessary: a predictor can be equivariant even with a non-covariant constructor if it ignores the non-covariant part of its input. A $k$-nearest-neighbour graph built from sensor coordinates is covariant if distances at the cutoff do not tie or a covariant tie convention is used (for example, include all ties). With an exact-$k$ requirement, the cutoff candidates must satisfy the orbit-size condition in \cref{cor:orbit-shortlist} (rank by increasing distance). Linking each sensor to the next in storage order is not covariant and can make the composed predictor order dependent.
+
+\begin{example}[Learned identity tables]\label[example]{ex:identity-tables}
+Many recommenders and forecasters give each entity a learned vector, stored as the rows of a table $\Theta_{\mathrm{id}}\in\R^{n\times d_{\mathrm{id}}}$ and appended to the attributes. A relabelling must then act on the table too: $[P_\pi X,\,P_\pi\Theta_{\mathrm{id}}]=P_\pi[X,\,\Theta_{\mathrm{id}}]$. Relabelling the graph but not the table re-assigns the learned vectors to different entities. Relabelling both does not make every use of the table equivariant: a model that reads the first row of $\Theta_{\mathrm{id}}$ breaks the symmetry. And an invariant training objective need not produce an invariant solution. With two entities and one-dimensional embeddings, the objective $(\lVert\Theta_{\mathrm{id}}\rVert^2-1)^2$ is invariant under swapping the entities, yet the rule ``return $(1,0)^\top$ among the minimizers'' is a legitimate optimizer whose output does not swap.
+\end{example}
+
+\section{Architectures as instances}\label{sec:architectures}
+
+Architectures differ in where communication is allowed, which objects carry states, how messages are aggregated and normalized, and what the head computes. Self-loops, the rule for vertices without neighbours, and masks are part of each definition. This section writes the standard architectures in the notation of \cref{sec:message-passing}; \cref{sec:model-comparison} summarizes them in \cref{tab:architectural-comparison}.
+
+\subsection{Convolution, neighbourhood aggregation and attention}\label{sec:conv-attention}
+
+\paragraph{GCN.} For an undirected graph with nonnegative symmetric adjacency $A$, let $\widetilde A=A+I$ and $\widetilde D=\diag(\widetilde A\one)$. A graph convolutional layer \citep[\S2, Eq.~2]{KipfWelling2017} is
+\begin{equation}\label{eq:gcn}
+H^{+}=\sigma\bigl(\widetilde D^{-1/2}\widetilde A\,\widetilde D^{-1/2}HW\bigr),\qquad H\in\R^{n\times d},\ W\in\R^{d\times d'}.
+\end{equation}
+It is a fixed normalized linear operator followed by a shared channel map and nonlinearity. As noted after \cref{def:typed-mp}, it is typed message passing with the normalized arc weights just derived. A comparison with colour refinement (\cref{sec:structural-expressivity}) must match its access to edge weights and to the degrees used in normalization.
+
+\paragraph{GraphSAGE.} In Algorithm~1 with a mean aggregator, the layer combines the old state with the mean of the neighbours' states, typically by concatenation, $h_v^+=\sigma\bigl(W[h_v,\ \tfrac1{|N(v)|}\sum_{w\in N(v)}h_w]\bigr)$, optionally followed by normalization of $h_v^+$ and computed on sampled neighbourhoods \citep[Algorithm~1 and \S3.3]{HamiltonEtAl2017}. Here the mean over no neighbours is taken as zero. The paper also gives a convolutional variant that averages the ego state together with its neighbours instead of concatenating them. The LSTM aggregator of the same paper reads the neighbours in a sequence, so it is not a function of their multiset. Uniform neighbour samples and a uniformly shuffled input order give a covariant law; exact pathwise comparison uses the same transported draws.
+
+\paragraph{GAT.} For a vertex with a nonempty neighbourhood $N(v)$, a single attention head \citep[\S2.1, Eqs.~1--4]{VelickovicEtAl2018} computes
+\[
+e_{vw}=\alpha(Wh_v,Wh_w),\qquad \alpha_{vw}=\frac{\exp(e_{vw})}{\sum_{u\in N(v)}\exp(e_{vu})},\qquad h_v^{+}=\sigma\Bigl(\sum_{w\in N(v)}\alpha_{vw}Wh_w\Bigr),
+\]
+with a learned scoring function $\alpha$. The softmax ties each coefficient to the whole neighbourhood. If $|e_{vu}|\le M$ for all $u\in N(v)$, then
+\begin{equation}\label{eq:gat-bound}
+\alpha_{vw}=\frac{1}{1+\sum_{u\in N(v)\setminus\{w\}}\exp(e_{vu}-e_{vw})}\ge\frac{1}{1+(|N(v)|-1)e^{2M}}.
+\end{equation}
+The bound is sharp over the whole logit cube: set $e_{vw}=-M$ and every other logit to $M$. Tied features or restrictions on the scoring map can prevent a particular network from attaining it. No positive lower bound holds uniformly over graphs of unbounded degree: when all scores are equal, $\alpha_{vw}=1/|N(v)|$, which tends to zero as the degree grows. This is a bound on a coefficient, not an input derivative. If attention weights depend on the features, differentiating the layer also differentiates the softmax; even fixed coefficients can be multiplied by channel maps and summed over several paths.
+
+\paragraph{R-GCN.} On a typed directed graph, a relational layer \citep[\S2.1, Eq.~2]{SchlichtkrullEtAl2018} is
+\[
+h_v^{+}=\sigma\Bigl(W_0h_v+\sum_{r\in\Rel}\sum_{w\in N_r(v)}c_{v,r}^{-1}W_rh_w\Bigr),
+\]
+with relation-specific weights $W_r$. For a nonempty relation the normalizer $c_{v,r}$ must be nonzero; the source permits prescribed or learned normalizers. One prescribed choice is $|N_r(v)|$ on a simple graph. Its arc-count analogue on a multigraph sums once per incoming relation-$r$ arc and divides by their number; an empty relation contributes zero without division. A comparison that permits the layer to use relation labels or extra fitted normalizers must account for that information. A layer whose maps ignore the labels may specialize to an untyped one.
+
+\subsection{Injective aggregation and GIN}\label{sec:gin}
+
+A graph isomorphism network (GIN) layer is
+\[
+h_v^{+}=\mathrm{MLP}\Bigl((1+\epsilon)h_v+\sum_{w\in N(v)}h_w\Bigr).
+\]
+Its design aims to preserve every distinction that colour refinement makes. \citet{XuEtAl2019} show that anonymous neighbourhood aggregation never separates more graphs than colour refinement \citep[\S4, Lemma~2]{XuEtAl2019}, and that it separates exactly as many when the initial labels are preserved, aggregation, update and graph readout are injective on the attained domains, and the distinguishing refinement round is reached \citep[Theorem~3]{XuEtAl2019}. Their construction of an injective sum \citep[Lemma~5]{XuEtAl2019} assumes a countable feature space and multisets of bounded size. Neither the formula nor training guarantees injectivity on real-valued features. For piecewise-linear networks, such as networks with ReLU activations, the obstruction is elementary; \citet[\S\S3--4, Theorem~3.3]{AmirEtAl2023} also give a positive result: for multisets of at most $b$ elements of $\R^d$, Lebesgue-almost every affine map with $2bd+1$ output channels followed by a real analytic non-polynomial activation gives an injective sum. Neither assertion concerns arbitrary learned weights or guarantees a stable inverse.
+
+\begin{proposition}[Piecewise-linear sums are not injective]\label[proposition]{prop:pl-not-injective}
+For $d,q\ge1$, let $F\colon\R^d\to\R^q$ be continuous and piecewise linear with finitely many pieces, and let $n\ge2$. There are distinct multisets $\mathcal X\neq\mathcal X'$ of $n$ vectors in $\R^d$ with $\sum_{x\in\mathcal X}F(x)=\sum_{x\in\mathcal X'}F(x)$.
+\end{proposition}
+\begin{proof}
+The pieces are finitely many polyhedra covering $\R^d$. A polyhedron with empty interior lies in a hyperplane and has measure zero, so some piece has nonempty interior, and on an open ball $U$ inside it $F(x)=Kx+c$. Choose $x\in U$ and $\delta\neq0$ with $x\pm\delta\in U$, and any $x_3,\dots,x_n$. The multisets $\{\!\{x+\delta,x-\delta,x_3,\dots,x_n\}\!\}$ and $\{\!\{x,x,x_3,\dots,x_n\}\!\}$ differ, while $F(x+\delta)+F(x-\delta)=2Kx+2c=2F(x)$.
+\end{proof}
+
+Any map applied after the sum inherits the collision. For identical central features and the identity input encoding, the first GIN layer is the case $F=\mathrm{id}$: it assigns the same aggregate to the neighbourhoods $\{\!\{x+\delta,x-\delta\}\!\}$ and $\{\!\{x,x\}\!\}$, whatever its MLP. 
+
+\subsection{Polynomial filters and diffusion}\label{sec:filters}
+
+Let $S=U\Lambda U^\top$ be a symmetric operator with orthonormal eigenvectors $U$. A \emph{polynomial filter} of degree at most $K$ with coefficients $\theta_0,\dots,\theta_K$ satisfies
+\begin{equation}\label{eq:poly-filter}
+g_\theta(S)X=\sum_{j=0}^{K}\theta_jS^jX=U\,g_\theta(\Lambda)\,U^\top X,
+\end{equation}
+because $S^j=U\Lambda^jU^\top$. The identity gives two expressions for one operator; it does not make spectral and spatial architectures interchangeable in general. Under relabelling, $S\mapsto P_\pi SP_\pi^\top$ and $g_\theta(P_\pi SP_\pi^\top)P_\pi X=P_\pi\,g_\theta(S)X$.
+
+The eigenvectors themselves are not determined by $S$. Each may be multiplied by $-1$, and on an eigenvalue of multiplicity $k$ any orthonormal basis $U_\lambda R$ with $R\in O(k)$ serves equally well. The adjacency matrix of a cycle on six vertices, for example, has eigenvalues $2,1,1,-1,-1,-2$; two of its eigenspaces are planes, and every orthonormal basis of each plane is equally valid. Architectures that feed eigenvectors to the network must therefore handle sign and basis ambiguity, a symmetry beyond relabelling \citep{LimEtAl2023}. The spectral motivation of GCN is developed by \citet[\S2.1]{KipfWelling2017}.
+
+\paragraph{Diffusion convolution.} DCRNN places diffusion filters inside the gates of a recurrent cell \citep[\S2.2, Eqs.~2--3, and the unnumbered gates in \S2.3]{LiEtAl2018DCRNN}. With the receiver-row adjacency of \cref{def:relation-adjacency}, the forward and backward transition matrices are
+\[
+T_{\mathrm f}=D_{\mathrm{out}}^{-1}A^\top,\qquad T_{\mathrm b}=D_{\mathrm{in}}^{-1}A,
+\]
+for nonnegative weights, with reciprocal degree set to zero at degree zero (hence a zero row); row $v$ of $T_{\mathrm f}X$ averages over the arcs leaving $v$, and row $v$ of $T_{\mathrm b}X$ over the arcs entering $v$. For an integer $K\ge1$, the diffusion convolution
+\[
+\mathrm{DC}(X)=\sum_{k=0}^{K-1}\bigl(T_{\mathrm f}^kXW_{k,\mathrm f}+T_{\mathrm b}^kXW_{k,\mathrm b}\bigr)
+\]
+uses powers of order zero through $K-1$ in each direction. The two $k=0$ terms act at the same vertex. Replacing the dense maps in the gates of a gated recurrent unit by diffusion convolutions couples spatial propagation and temporal memory. Shared gates keep the cell equivariant at every time step, by induction over time, provided every indexed state is relabelled; non-anticipation additionally requires every input and fitted quantity to be available at the forecast origin (\cref{def:nonanticipating}). The actions $T^kX$ can be computed successively without forming dense powers of $T$, and a recurrent step can compose several filters through its gates; it has no universal one-hop interpretation.
+
+\input{quotient_propagation}
+
+\subsection{Bipartite propagation and pair scores}\label{sec:lightgcn}
+
+LightGCN \citep[\S3.1, Eqs.~3--5]{HeEtAl2020} propagates a learned table of user and item embeddings $H^{(0)}=\Theta_{\mathrm{id}}$ on the bipartite interaction graph, with nonnegative adjacency and $S=D^{-1/2}AD^{-1/2}$ (set the inverse square root to zero at degree zero):
+\[
+H^{(\ell+1)}=SH^{(\ell)},\qquad H^{*}=\sum_{\ell=0}^{L}\alpha_\ell S^\ell H^{(0)},\qquad \widehat Y_{ui}=\langle h^{*}_u,h^{*}_i\rangle.
+\]
+The encoder is a matrix polynomial applied to parameters, so a relabelling must act jointly on $A$ and on the table (\cref{ex:identity-tables}). Writing $H^*$ in blocks $H^*_{\mathcal U}$ and $H^*_{\mathcal I}$ gives $\widehat Y=H^*_{\mathcal U}(H^*_{\mathcal I})^\top$, so
+\[
+\rank\widehat Y\le d,
+\]
+the embedding width, whatever the depth. This concerns the full, unmasked real score matrix; adding a mask or terms in a second-stage ranker changes the matrix. The bound restricts the algebra of the score matrix; it is not a statement about ranking accuracy.
+
+\subsection{Directed bonds and higher-order states}\label{sec:dmpnn}
+
+\paragraph{D-MPNN.} The directed message-passing network of \citet{YangEtAl2019} keeps a state on every arc of the molecular graph. For one undirected bond per atom pair, write its opposite directed arcs as $u\to v$ and $v\to u$. Then
+\[
+h_{u\to v}^{(0)}=\sigma\bigl(W_{\mathrm i}[x_u,e_{uv}]\bigr),\qquad
+h_{u\to v}^{(\ell+1)}=\sigma\Bigl(h_{u\to v}^{(0)}+W_{\mathrm m}\sum_{w\in N(u)\setminus\{v\}}h_{w\to u}^{(\ell)}\Bigr):
+\]
+the new state of $u\to v$ collects the arcs entering $u$, except the reverse arc $v\to u$ \citep[Methods, ``Directed MPNN'']{YangEtAl2019}. In matrix form,
+\[
+H_\Arcs^{(\ell+1)}=\sigma\bigl(H_\Arcs^{(0)}+B\,H_\Arcs^{(\ell)}W_{\mathrm m}^\top\bigr),\qquad B_{(u\to v),(w\to x)}=\mathbf 1[x=u,\ w\neq v],
+\]
+where $B\in\{0,1\}^{m\times m}$ is the non-backtracking (Hashimoto) matrix in receiver-row convention \citep{Hashimoto1989}. D-MPNN is therefore message passing on the directed line graph with immediate reversals removed. For a multigraph, excluding the designated reverse arc $\bar a$ is different from excluding all arcs returning to the preceding vertex along any parallel bond. The formula here assumes the simple bond graph; its reverse-arc version requires the pairing $a\leftrightarrow\bar a$ as data. After $L$ steps the arc states entering each atom are summed and combined with the atom attributes, $h_v=\sigma\bigl(W_{\mathrm a}[x_v,\sum_{a:\,t(a)=v}h_a^{(L)}]\bigr)$, which in matrix form uses the incoming incidence $J_{\mathrm{in}}\in\{0,1\}^{n\times m}$, $(J_{\mathrm{in}})_{v,a}=\mathbf 1[t(a)=v]$. In the author-hosted page proof of \citet[Methods, Directed MPNN, pp.~C--D]{YangEtAl2019}, the first atom formula uses incoming $h_{kv}$, while the summary formula uses outgoing $h_{vw}$. We follow the first formula and its accompanying prose. For state width $d$, the displayed concatenation requires $W_{\mathrm a}\in\R^{d\times(d_x+d)}$ rather than the printed $d\times d$. This discrepancy concerns the notation, not the behaviour of a particular software release.
+
+Let $\pi$ relabel the atoms and $\pi_\Arcs$ be the induced relabelling of the arcs. Then $B\mapsto P_{\pi_\Arcs}BP_{\pi_\Arcs}^\top$ and $J_{\mathrm{in}}\mapsto P_\pi J_{\mathrm{in}}P_{\pi_\Arcs}^\top$, so the arc states relabel by $P_{\pi_\Arcs}$, the atom states by $P_\pi$, and any multiset readout is invariant. These identities say nothing about discriminating power: whether arc states separate more molecules than atom states is a separate question.
+
+\paragraph{Tuples and subsets.}\label{sec:higher-order} Higher-order networks store a state on each ordered $k$-tuple of vertices \citep{MaronEtAl2019Invariant,MaronEtAl2019Provably} or on each $k$-element subset \citep{MorrisEtAl2019}. A relabelling acts on every vertex index:
+\[
+H'_{\pi(v_1),\dots,\pi(v_k)}=H_{v_1,\dots,v_k}\ \text{(tuples)},\qquad H'_{\pi(T)}=H_T\ \text{(subsets $T$ of size $k$)}.
+\]
+With a covariant initialization, a neighbourhood rule that transports with every index, and shared updates symmetric in the incoming collection, the induction of \cref{prop:typed-equivariance} again gives equivariance. The two carriers have $n^k$ and $\binom nk$ states. These counts are not interchangeable, they are not lower bounds on the memory of every implementation, and the two carriers require separate expressivity analyses (\cref{sec:structural-expressivity}).
+
+\subsection{Geometric equivariance}\label{sec:egnn}
+
+Permutation symmetry and spatial symmetry are different constraints. Let each vertex carry a position $p_v\in\R^{d_p}$ and invariant features $h_v$. An E($d_p$)-equivariant layer \citep[\S3, Eqs.~3--6]{SatorrasEtAl2021} computes, for every $v$,
+\begin{equation}\label{eq:egnn}
+\begin{aligned}
+m_{vw}&=\phi_e\bigl(h_v,h_w,\lVert p_v-p_w\rVert^2,e_{vw}\bigr),\\
+p_v^{+}&=p_v+\kappa\sum_{w\in N(v)}(p_v-p_w)\,\phi_p(m_{vw}),\\
+h_v^{+}&=\phi_h\Bigl(h_v,\sum_{w\in N(v)}m_{vw}\Bigr),
+\end{aligned}
+\end{equation}
+where $\phi_p$ is scalar-valued, $\kappa$ is an invariant scalar and $v\notin N(v)$. On a fully connected point cloud $N(v)=V\setminus\{v\}$ and the original choice is $\kappa=1/(n-1)$, for $n>1$. At $n=1$ set $\kappa=0$: the position remains fixed, and the feature update receives the zero message.
+
+\begin{proposition}[EGNN is equivariant]\label[proposition]{prop:egnn-equivariance}
+Let $R\in O(d_p)$ and $b\in\R^{d_p}$, and suppose the neighbourhoods and arc attributes are fixed under spatial motions and transported under vertex relabelling. Replacing every $p_v$ by $Rp_v+b$ replaces $p_v^+$ by $Rp_v^++b$ and leaves $h_v^+$ unchanged. Relabelling the vertices relabels the outputs as in \cref{prop:typed-equivariance}.
+\end{proposition}
+\begin{proof}
+Orthogonal maps preserve distances, so every $m_{vw}$, and hence $h_v^+$, is unchanged. The difference $p_v-p_w$ becomes $R(p_v-p_w)$, so $p_v^+$ becomes $Rp_v+b+\kappa\sum_w R(p_v-p_w)\phi_p(m_{vw})=Rp_v^++b$. Relabelling permutes the terms of each sum.
+\end{proof}
+
+The action must match the type of each channel. Positions transform affinely by $p\mapsto Rp+b$; displacements and velocities transform linearly by $R$; axial vectors, such as angular momenta in three dimensions, acquire an extra factor $\det R$.
+
+\begin{example}[Componentwise nonlinearities break rotation equivariance]\label[example]{ex:relu-not-equivariant}
+Let $v=e_1\in\R^3$ and $R=\diag(-1,-1,1)$, a rotation by $\pi$ about the third axis. Then $\mathrm{ReLU}(Rv)=0$ while $R\,\mathrm{ReLU}(v)=-e_1$. In the same way, the sum of the first coordinates of the positions is permutation invariant but changes under translation.
+\end{example}
+
+The choice of group depends on the target. A reflection through a hyperplane passing through the origin lies in $O(d_p)$; reflection in an offset hyperplane has the form $p\mapsto Rp+b$ with $b\ne0$. An $E(d_p)$-invariant head identifies both kinds of mirror image. An $O(d_p)$-invariant head does so after centring each configuration at its centroid, but need not do so on uncentred positions. In three dimensions the signed volume $\det[p_2-p_1,p_3-p_1,p_4-p_1]/6$ of four ordered points is translation invariant and is multiplied by $\det R$ under an orthogonal map $R$. When the volume is nonzero it separates the two orientations. Molecular chirality also depends on atom labels and their allowed permutations: an atom-invariant predictor cannot treat an arbitrary input ordering as a chemical distinction. Equivariance alone guarantees neither universality nor separation of all geometries.
+
+\input{comparison}
+
+\section{Objectives, fitted parameters and pretraining}\label{sec:objectives}
+
+A propagation rule does not specify a learning problem. Training minimizes an objective such as
+\begin{equation}\label{eq:objective}
+J(\theta)=\frac{\sum_{z\in\mathcal S}w_z\,\ell\bigl(f_\theta(G_z),Y_z\bigr)}{\sum_{z\in\mathcal S}w_z}+\lambda\,\Omega(\theta),\qquad w_z\ge0,\ \ \sum_{z}w_z>0,
+\end{equation}
+where $z$ indexes the observation units of the training sample $\mathcal S$, $\Omega$ is a regularizer and $\lambda\ge0$. The index $z$ specifies the unit of observation; it carries no independence assumption. The parameter a study reports is the output of an algorithm---with its seed, budget and selection rule---not an assumed global minimizer of $J$.
+
+The three tasks use different losses.
+\begin{itemize}
+\item \emph{Forecasting} uses a pointwise loss on the index set $\mathcal O$ of observed targets at origins $t$, sensors $v$ and horizons $j$,
+\[
+\widehat R_{\mathrm{traffic}}(\theta)=\frac{\sum_{(t,v,j)\in\mathcal O}w_{tvj}\,\ell\bigl(f_\theta(G_{\le t},X_{\le t})_{vj},Y_{tvj}\bigr)}{\sum_{(t,v,j)\in\mathcal O}w_{tvj}},
+\]
+where the weights on $\mathcal O$ are nonnegative with positive total weight. No loss is evaluated on a missing target.
+\item \emph{Solubility} uses a graph-level loss over the $N\ge1$ training molecules,
+\[
+\widehat R_{\mathrm{mol}}(\theta)=\frac1N\sum_{i=1}^N\ell\bigl(f_\theta(G_i),y_i\bigr).
+\]
+Squared and absolute errors define different objectives and need different risk arguments.
+\item \emph{Recommendation} commonly uses the pairwise logistic loss of Bayesian personalized ranking \citep{RendleEtAl2009},
+\begin{equation}\label{eq:bpr}
+R_{\mathrm{pair},\mathcal Q}(\theta)=\Exp_{(u,i,j)\sim\mathcal Q}\log\bigl(1+\exp[-(s_\theta(u,i)-s_\theta(u,j))]\bigr),
+\end{equation}
+where $s_\theta(u,i)$ is the score of item $i$ for user $u$, and the law $\mathcal Q$ fixes which positive pairs are used, how comparison items $j$ are sampled, and how pairs are weighted. Changing $\mathcal Q$ can change the objective even when every score is held fixed. Unobserved interactions are comparison items under this observation scheme; their lack of a recorded interaction is not a known dislike. The ranking question depends on which comparisons receive weight.
+\end{itemize}
+These losses illustrate the three task formulations; we do not claim that every cited architecture was trained with them.
+
+\begin{proposition}[From uniform pair comparisons to a top-$K$ list]\label[proposition]{prop:bpr-topk}
+For one user let $p\ge1$ eligible items be labelled positive and $q\ge1$ other eligible items be comparison items. Score all $p+q$ items, break ties by a stated rule, and take $1\le K\le p$. Write $b$ for the number of comparison items in the first $K$ positions, and $I$ for the number of positive--comparison pairs in which the comparison item is ranked first. If $R$ is the mean unregularized pairwise logistic loss over all $pq$ pairs for this user, then
+\[
+ b(p-K+b)\ \le\ I\ \le\ \frac{pq\,R}{\log 2}.
+\]
+\end{proposition}
+\begin{proof}
+Exactly $K-b$ positives occur in the list; each of its $b$ comparison items outranks every one of the $p-K+b$ remaining positives. Each inverted pair, including one decided against the positive by a tie break, has score difference $s_+-s_-\le0$, so its logistic loss is at least $\log2$. Sum over pairs. For each feasible $b$, the counting inequality is sharp: order $K-b$ positives, then $b$ comparison items, then all remaining positives, then all remaining comparison items.
+\end{proof}
+
+For example, with six positives and $K=3$, two comparison items in the first three positions cost at least $2(6-3+2)=10$ inversions. This also yields the weaker linear bound $b\le I/(p-K+1)$. For nonuniform sampling the simple inequality $\Prob_{\mathcal Q}(s_+\le s_-)\le R_{\mathrm{pair},\mathcal Q}(\theta)/\log2$ still holds, but rare or missing pairs can dominate the full-catalogue ranking. Neither calculation estimates the causal effect of displaying an item.
+
+\paragraph{Pretraining.} Pretraining changes the data and the procedure used to choose parameters---the objective, the initialization and the distribution of the fitted parameters---while the forward architecture may stay the same. If the architecture, inputs and trainable parameter space are held fixed, changing only initialization or the training objective leaves the available function class and its architectural symmetries unchanged. Freezing a pretrained encoder and training only a head gives a subclass of the jointly trainable composition. Additional tokens, features or global operations can increase representational power, but they are changes of architecture or of information, not consequences of pretraining. Whether pretraining helps on a new task is a statistical question, so a comparison of pretrained and unpretrained models must state both the function class and the information used to select a member of it.

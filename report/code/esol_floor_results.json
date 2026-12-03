@@ -1,0 +1,664 @@
+{
+  "isomorphisms": [
+    {
+      "row_from": 141,
+      "row_to": 1092,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "row_from": 148,
+      "row_to": 780,
+      "local_atom_permutation": [
+        10,
+        9,
+        8,
+        11,
+        12,
+        13,
+        14,
+        15,
+        1,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "row_from": 214,
+      "row_to": 977,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "row_from": 223,
+      "row_to": 555,
+      "local_atom_permutation": [
+        10,
+        1,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "row_from": 233,
+      "row_to": 656,
+      "local_atom_permutation": [
+        15,
+        14,
+        13,
+        12,
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        4,
+        5,
+        3,
+        2,
+        1,
+        0,
+        16,
+        17,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "row_from": 234,
+      "row_to": 277,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "row_from": 261,
+      "row_to": 501,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    {
+      "row_from": 324,
+      "row_to": 466,
+      "local_atom_permutation": [
+        10,
+        9,
+        8,
+        1,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "row_from": 357,
+      "row_to": 1082,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "row_from": 451,
+      "row_to": 1020,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "row_from": 681,
+      "row_to": 1070,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "row_from": 702,
+      "row_to": 826,
+      "local_atom_permutation": [
+        10,
+        9,
+        8,
+        11,
+        12,
+        13,
+        1,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "row_from": 704,
+      "row_to": 823,
+      "local_atom_permutation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "data_url": "https://raw.githubusercontent.com/deepchem/deepchem/108af2176a5f876c2df1df922baadb02d647c826/datasets/delaney-processed.csv",
+  "sha256": "8c06a76f0c6487d29ab0f903e6a7a7139f189ab3c1178f159c8be8964602f189",
+  "python": "3.12.14",
+  "rdkit": "2026.09.3",
+  "rows": 1128,
+  "atoms": 14991,
+  "rounds": [
+    {
+      "round": 0,
+      "node_colors": 16,
+      "graph_classes": 654,
+      "tied_classes": 167,
+      "tied_rows": 641,
+      "minimum_mse": "48960318776079998359553920000001348347/554299200000000000000000000000000000000",
+      "rmse": 0.2972008125825171
+    },
+    {
+      "round": 1,
+      "node_colors": 307,
+      "graph_classes": 957,
+      "tied_classes": 106,
+      "tied_rows": 277,
+      "minimum_mse": "6395362989999999882070000000000279/338400000000000000000000000000000000",
+      "rmse": 0.1374730039047684
+    },
+    {
+      "round": 2,
+      "node_colors": 2188,
+      "graph_classes": 1113,
+      "tied_classes": 15,
+      "tied_rows": 30,
+      "minimum_mse": "2469544999999998922000000000001/2256000000000000000000000000000000",
+      "rmse": 0.03308559311288231
+    },
+    {
+      "round": 3,
+      "node_colors": 5328,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 4,
+      "node_colors": 7967,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 5,
+      "node_colors": 9638,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 6,
+      "node_colors": 10664,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 7,
+      "node_colors": 11253,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 8,
+      "node_colors": 11579,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 9,
+      "node_colors": 11752,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 10,
+      "node_colors": 11868,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 11,
+      "node_colors": 11945,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 12,
+      "node_colors": 11994,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 13,
+      "node_colors": 12022,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 14,
+      "node_colors": 12039,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 15,
+      "node_colors": 12054,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 16,
+      "node_colors": 12063,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 17,
+      "node_colors": 12069,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 18,
+      "node_colors": 12072,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 19,
+      "node_colors": 12074,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 20,
+      "node_colors": 12077,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 21,
+      "node_colors": 12079,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 22,
+      "node_colors": 12082,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    },
+    {
+      "round": 23,
+      "node_colors": 12083,
+      "graph_classes": 1115,
+      "tied_classes": 13,
+      "tied_rows": 26,
+      "minimum_mse": "6099/11750000",
+      "rmse": 0.022782972365063214
+    }
+  ],
+  "stable_ties": [
+    [
+      {
+        "row": 141,
+        "id": "trans-2-Pentene",
+        "y": "-127/50",
+        "canonical_isomeric_smiles": "C/C=C/CC"
+      },
+      {
+        "row": 1092,
+        "id": "cis-2-Pentene",
+        "y": "-127/50",
+        "canonical_isomeric_smiles": "C/C=C\\CC"
+      }
+    ],
+    [
+      {
+        "row": 148,
+        "id": "Amobarbital",
+        "y": "-617/250",
+        "canonical_isomeric_smiles": "CCC1(CCC(C)C)C(=O)NC(=O)NC1=O"
+      },
+      {
+        "row": 780,
+        "id": "5-Ethyl-5-(3-methylbutyl)barbital",
+        "y": "-1329/500",
+        "canonical_isomeric_smiles": "CCC1(CCC(C)C)C(=O)NC(=O)NC1=O"
+      }
+    ],
+    [
+      {
+        "row": 214,
+        "id": "eucalyptol",
+        "y": "-41/25",
+        "canonical_isomeric_smiles": "CC12CCC(CC1)C(C)(C)O2"
+      },
+      {
+        "row": 977,
+        "id": "1,8-Cineole",
+        "y": "-87/50",
+        "canonical_isomeric_smiles": "CC12CCC(CC1)C(C)(C)O2"
+      }
+    ],
+    [
+      {
+        "row": 223,
+        "id": "2-bromonaphthalene",
+        "y": "-22/5",
+        "canonical_isomeric_smiles": "Brc1ccc2ccccc2c1"
+      },
+      {
+        "row": 555,
+        "id": "2-Bromonapthalene",
+        "y": "-22/5",
+        "canonical_isomeric_smiles": "Brc1ccc2ccccc2c1"
+      }
+    ],
+    [
+      {
+        "row": 233,
+        "id": "Epiandrosterone",
+        "y": "-104/25",
+        "canonical_isomeric_smiles": "CC12CCC3C(CCC4CC(O)CCC43C)C1CCC2=O"
+      },
+      {
+        "row": 656,
+        "id": "Androsterone",
+        "y": "-2201/500",
+        "canonical_isomeric_smiles": "CC12CCC3C(CCC4CC(O)CCC43C)C1CCC2=O"
+      }
+    ],
+    [
+      {
+        "row": 234,
+        "id": "mannitol",
+        "y": "3/50",
+        "canonical_isomeric_smiles": "OCC(O)C(O)C(O)C(O)CO"
+      },
+      {
+        "row": 277,
+        "id": "Sorbitol",
+        "y": "109/100",
+        "canonical_isomeric_smiles": "OCC(O)C(O)C(O)C(O)CO"
+      }
+    ],
+    [
+      {
+        "row": 261,
+        "id": "Dialifor",
+        "y": "-317/50",
+        "canonical_isomeric_smiles": "CCOP(=S)(OCC)SC(CCl)N1C(=O)c2ccccc2C1=O"
+      },
+      {
+        "row": 501,
+        "id": "Dialifos",
+        "y": "-317/50",
+        "canonical_isomeric_smiles": "CCOP(=S)(OCC)SC(CCl)N1C(=O)c2ccccc2C1=O"
+      }
+    ],
+    [
+      {
+        "row": 324,
+        "id": "phenobarbital",
+        "y": "-1161/500",
+        "canonical_isomeric_smiles": "CCC1(c2ccccc2)C(=O)NC(=O)NC1=O"
+      },
+      {
+        "row": 466,
+        "id": "5-Ethyl-5-phenylbarbital",
+        "y": "-1161/500",
+        "canonical_isomeric_smiles": "CCC1(c2ccccc2)C(=O)NC(=O)NC1=O"
+      }
+    ],
+    [
+      {
+        "row": 357,
+        "id": "t-Crotonaldehyde",
+        "y": "8/25",
+        "canonical_isomeric_smiles": "C/C=C/C=O"
+      },
+      {
+        "row": 1082,
+        "id": "2-butenal",
+        "y": "8/25",
+        "canonical_isomeric_smiles": "CC=CC=O"
+      }
+    ],
+    [
+      {
+        "row": 451,
+        "id": "DDD",
+        "y": "-36/5",
+        "canonical_isomeric_smiles": "Clc1ccc(C(c2ccc(Cl)cc2)C(Cl)Cl)cc1"
+      },
+      {
+        "row": 1020,
+        "id": "P,P'-DDD",
+        "y": "-36/5",
+        "canonical_isomeric_smiles": "Clc1ccc(C(c2ccc(Cl)cc2)C(Cl)Cl)cc1"
+      }
+    ],
+    [
+      {
+        "row": 681,
+        "id": "Guaiacol",
+        "y": "-49/25",
+        "canonical_isomeric_smiles": "COc1ccccc1O"
+      },
+      {
+        "row": 1070,
+        "id": "o-Methoxyphenol",
+        "y": "-49/25",
+        "canonical_isomeric_smiles": "COc1ccccc1O"
+      }
+    ],
+    [
+      {
+        "row": 702,
+        "id": "probarbital",
+        "y": "-221/100",
+        "canonical_isomeric_smiles": "CCC1(C(C)C)C(=O)NC(=O)NC1=O"
+      },
+      {
+        "row": 826,
+        "id": "5-Ethyl-5-isopropylbarbituric acid",
+        "y": "-537/250",
+        "canonical_isomeric_smiles": "CCC1(C(C)C)C(=O)NC(=O)NC1=O"
+      }
+    ],
+    [
+      {
+        "row": 704,
+        "id": "Metronidazole",
+        "y": "-61/50",
+        "canonical_isomeric_smiles": "Cc1ncc([N+](=O)[O-])n1CCO"
+      },
+      {
+        "row": 823,
+        "id": "Metranidazole",
+        "y": "-63/50",
+        "canonical_isomeric_smiles": "Cc1ncc([N+](=O)[O-])n1CCO"
+      }
+    ]
+  ]
+}

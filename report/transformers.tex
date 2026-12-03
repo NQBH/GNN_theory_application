@@ -1,0 +1,259 @@
+\section{Graph transformers and global communication}
+\label{sec:transformers}
+
+Global communication can be introduced by changing the set of interacting
+states, the attention weights, or both. These choices should be distinguished.
+A node network stores a tensor in $\mathbb R^{n\times d}$, whereas a pair
+network stores a tensor in $\mathbb R^{n\times n\times d}$. The latter
+includes diagonal pairs and nonedges; a pair token need not represent an
+observed interaction. Hypergraph incidence gives another construction: an
+incidence matrix $J\in\{0,1\}^{n\times r}$ defines a bipartite structure on
+$n+r$ node and hyperedge vertices. This construction differs from the full
+ordered $k$-tuple space, which contains $n^k$ states. Describing all three as
+message passing on an auxiliary graph does not make their state spaces,
+symmetries, expressivity, or costs interchangeable.
+
+\subsection{Pair states and triangular attention}
+
+The Edge Transformer introduced by \citet[Section~3]{BergenEtAl2021}, in the graph formulation analysed by \citet[Section~3]{MullerEtAl2024},
+combines pair states through triangular attention. For $n\geq1$, let
+$X\in\mathbb R^{n\times n\times d}$. A shared initialization has the form
+\[
+ X^0_{ij}=\phi([E_{ij},F_i,F_j]),
+ \qquad F\in\mathbb R^{n\times p},\quad
+ E\in\mathbb R^{n\times n\times q},\qquad
+ \phi:\mathbb R^{q+2p}\longrightarrow\mathbb R^d.
+\]
+The structural input records nonedge and diagonal status as required by the
+chosen tokenization. Losing either distinction changes the represented
+structure.
+
+A multihead form makes the tensor dimensions explicit. For heads
+$a=1,\ldots,H$, take
+$W_Q^a,W_K^a\in\mathbb R^{d\times d_k}$ and
+$W_{V_1}^a,W_{V_2}^a\in\mathbb R^{d\times d_v}$.
+Writing $\widetilde X=\mathcal N(X)$ for normalization, define
+\begin{align}
+ s^a_{i\ell j}
+ &=\frac{(\widetilde X_{i\ell}W_Q^a)
+              (\widetilde X_{\ell j}W_K^a)^\top}{\sqrt{d_k}},
+ &
+ \alpha^a_{i\ell j}
+ &=\frac{\exp s^a_{i\ell j}}{\sum_{u=1}^n\exp s^a_{iuj}},
+ \label{eq:et-alpha}\\
+ O^a_{ij}
+ &=\sum_{\ell=1}^n\alpha^a_{i\ell j}
+       \bigl[(\widetilde X_{i\ell}W_{V_1}^a)
+                \odot(\widetilde X_{\ell j}W_{V_2}^a)\bigr],
+ &
+ X^+_{ij}
+ &=\mathcal F\!\left(X_{ij}
+             +[O^1_{ij},\ldots,O^H_{ij}]W_O\right),
+ \label{eq:et-update}
+\end{align}
+where $W_O\in\mathbb R^{Hd_v\times d}$ and
+$\mathcal F:\mathbb R^d\to\mathbb R^d$ is shared across pairs.
+Each attention tensor $\alpha^a$ has shape $n\times n\times n$;
+each output $O^a$ has shape $n\times n\times d_v$.
+The summation over $\ell$ joins the states of $(i,\ell)$ and $(\ell,j)$.
+Thus triangular attention is a pair-state operation, rather than ordinary
+attention over $n$ node tokens.
+
+\begin{proposition}[Permutation equivariance of triangular attention]
+Let $\pi\in S_n$ act on pair tensors by
+$(\pi\cdot X)_{\pi(i),\pi(j)}=X_{ij}$, and apply the corresponding
+actions to $E$ and $F$. Suppose that initialization, projections, and
+feed-forward maps are shared, that $\mathcal N$ commutes with this action,
+and that the attention logits are finite. Then the layer
+\eqref{eq:et-alpha}--\eqref{eq:et-update} and every finite stack of such
+layers are equivariant under the pair action.
+\end{proposition}
+\begin{proof}
+Substitution gives
+\[
+ s^{a,\pi}_{\pi(i),\pi(\ell),\pi(j)}=s^a_{i\ell j}.
+\]
+The map $u\mapsto\pi(u)$ permutes the denominator in
+\eqref{eq:et-alpha}, so the same identity holds for $\alpha^a$.
+The two projected value vectors and their Hadamard product transform by the
+same reindexing. Changing the summation variable in
+\eqref{eq:et-update} therefore yields
+$O^{a,\pi}_{\pi(i),\pi(j)}=O^a_{ij}$.
+The shared output map and residual addition preserve this identity.
+Composition proves the result for a finite stack.
+\end{proof}
+
+\begin{example}[Counting two-step walks with one head]
+Let $A$ be the binary adjacency of a simple graph, with receiver rows. Include $A_{ij}$ among the pair features, use identity normalization, set both query and key projections to zero, and select the adjacency bit with both value projections. Then $\alpha_{i\ell j}=1/n$ and the head produces $(A^2)_{ij}/n$. The numerator counts walks $j\to\ell\to i$. For an undirected graph $A_{\ell j}=A_{j\ell}$, so it counts common neighbours of $i$ and $j$. This interpretation fails on a digraph: the three arcs $j\to i$, $j\to\ell$, $\ell\to i$ give one two-step walk but no common out-neighbour of $i,j$.
+
+On every edge of $K_{3,3}$ the head returns zero; on each triangle edge of the prism it returns $1/6$. Summing that coordinate over the observed edges distinguishes the graphs. Summing it over \emph{all} pairs would fail: each of these six-vertex, 3-regular graphs has $\sum_{i,j}(A^2)_{ij}=6\cdot3^2=54$.
+\end{example}
+
+Feature normalization applied separately and identically to each pair
+satisfies the normalization hypothesis. In stochastic implementations,
+masks must also be reindexed to obtain equality for an individual
+realization. A shared diagonal head $f(X_{ii})$ is node-equivariant, a
+shared pair head $f(X_{ij})$ is pair-equivariant, and a readout
+$\rho(\sum_{i,j}\psi(X_{ij}))$ is graph-invariant.
+
+The expressivity claim requires a separate argument. Proposition~7 of
+\citet[Appendix~E]{MullerEtAl2024} fixes a labeled graph and its feature matrix,
+and asserts that for each fixed refinement depth there are parameters matching
+the refinement partition on pairs within that graph. Proposition~8 gives a reverse comparison under its
+normalization and recoloring assumptions. The authors explicitly describe
+the matching result as nonuniform in graph size
+\citep[Section~4]{MullerEtAl2024}. Its quantifier order does not furnish a single
+finite network that works on every graph at every depth.
+
+There is also a specific issue in the printed proof. The numerical-separation
+hypothesis of Lemma~5 in Appendix~E is insufficient for its asserted
+injectivity of pair sums. For decimal sets
+\[
+ A=\{0.2,0.3\},\qquad B=\{0.01,0.11\},
+\]
+we have $\min A>\max B$, but
+$0.2+0.11=0.3+0.01$.
+The particular application in Proposition~7 admits a direct repair. Number the at most $n^2$ pair colours from $1$ to $n^2$. The unperturbed centre codes in that proof form a set $A$ of powers $n^{-j}$, while its scaled neighbourhood sums form a positive set $B$ with $\max B<\min A$. Indeed, each sum has $n$ terms of the form $n^{-(p+n^2q)}$, $p,q\ge1$, scaled by $n^{-n^2}$. For $n\ge2$ this gives $\max B\le n^{-2n^2}<n^{-n^2}\le\min A$. Two distinct centres $a>a'$ satisfy
+\[
+   a-a'\ge(n-1)a'\ge\min A>\max B-\min B .
+\]
+Thus $a+b=a'+b'$ forces $a=a'$ and then $b=b'$. For $n=1$ there is only one pair to classify.
+
+The neighbourhood code also uses exactly $n$ summands at base $n$, whereas the source's Lemma~4 assumes $n-1$. For $1\le p,q\le n^2$, the exponent $p+n^2q$ uniquely determines $(p,q)$. Unless all $n$ exponents coincide, their multiplicities are valid base-$n$ digits with digit sum $n$. If all coincide at exponent $e$, a single carry gives $n^{-(e-1)}$, with digit sum one. Uniqueness of finite base-$n$ expansions therefore recovers the multiset in either case. These arguments establish separation of the \emph{ideal scalar codes} on the fixed graph. They do not establish realization by the specified network, numerical precision uniform in $n$, or the rest of the printed proof.
+
+\subsection{Structural biases and generalized-distance attention}
+
+The Generalized-Distance Transformer processes node tokens, or a combination
+of node and edge tokens, and introduces graph structure through attention
+biases and optional encodings \citep[Section~2.2]{StollEtAl2025}.
+Let $T$ be the token set, of size $N$, including a distinguished graph token when used. Choose an enumeration for tensor indices and let $Y\in\mathbb R^{N\times d}$. For each head $a$ let $D^a\subseteq T\times T$ be its allowed communication pairs: $(i,j)\in D^a$ means token $i$ may attend to $j$. Each token must have at least one allowed partner. Define $\operatorname{softmax}_{D^a}(S)$ for real logits $S$ by applying row-wise softmax over the allowed columns, assigning every other entry weight zero. With $\widetilde Y=\mathcal N(Y)$ for shared tokenwise normalization, write
+\begin{align}
+ Q^a&=\widetilde YW_Q^a,\qquad K^a=\widetilde YW_K^a,\qquad V^a=\widetilde YW_V^a,\nonumber\\
+ A^a(Y,B^a;D^a)
+ &=\operatorname{softmax}_{D^a}
+       \left(Q^a(K^a)^\top/\sqrt{d_k}+B^a\right),
+ \label{eq:gdt-attention}\\
+ O^a(Y,B^a;D^a)&=A^a(Y,B^a;D^a)V^a,
+ \qquad O=[O^1,\ldots,O^H]W_O.
+ \label{eq:gdt-output}
+\end{align}
+Here $Q^a,K^a\in\mathbb R^{N\times d_k}$,
+$V^a,O^a\in\mathbb R^{N\times d_v}$, and
+$B^a,A^a\in\mathbb R^{N\times N}$, with
+$W_Q^a,W_K^a\in\mathbb R^{d\times d_k}$,
+$W_V^a\in\mathbb R^{d\times d_v}$, and
+$W_O\in\mathbb R^{Hd_v\times d}$.
+Absolute encodings $P_{\mathrm{abs}}\in\mathbb R^{N\times d_P}$ enter
+initial states through a shared projection. Let $E^{\rm tok}:T\times T\to\mathbb R^{q_T}$ specify the base features for \emph{every} ordered token pair. For instance, vertex--vertex pairs may use their adjacency bit, and other pairs may use their token types and incidence flags. The vertex-pair array $E$ alone does not specify these other values. A shared $\rho_a:\mathbb R^{q_T}\to\mathbb R$ and relative encodings $U\in\mathbb R^{N\times N\times d_U}$ can enter the finite biases as
+\[
+ B^a_{ij}=\rho_a(E^{\rm tok}_{ij})+(U_{ij}W_U)_a,
+ \qquad W_U\in\mathbb R^{d_U\times H}.
+\]
+A pre-normalized attention block then applies a shared feed-forward/residual update, for instance $Y^+=\mathcal F(Y+O)$ with $\mathcal F$ row-wise. These equations distinguish the token state, the structural information,
+and the resulting communication weights. Taking $D^a=T\times T$ gives ordinary dense attention. On node tokens of a simple undirected graph, taking $D^a=\{(i,j):i=j\ \text{or}\ \{i,j\}\in E(G)\}$ restricts attention to closed neighbourhoods. Edge and graph tokens require their own communication pairs. Equivalently, replace each \emph{excluded logit} by $-\infty$ and use $\exp(-\infty)=0$; the structural bias $B^a$ itself remains real.
+
+\begin{proposition}[Permutation equivariance of biased attention]
+Let $\tau$ be the token permutation induced by a vertex relabeling, with
+$\Pi_{\tau(i),i}=1$. Suppose that the graph token is fixed, edge tokens move with
+their endpoints, and
+\[
+ Y'=\Pi Y,\qquad B^{a\prime}=\Pi B^a\Pi^\top,\qquad
+ D^{a\prime}=\{(\tau(i),\tau(j)):(i,j)\in D^a\}.
+\]
+Then the attention output satisfies
+$O^a(Y',B^{a\prime};D^{a\prime})=\Pi O^a(Y,B^a;D^a)$.
+A stack of such layers with shared row-wise maps, equivariant normalization,
+and residual connections is token-equivariant. Its fixed graph-token
+readout is invariant.
+\end{proposition}
+\begin{proof}
+For a finite score matrix $S$, permuting its rows, columns and allowed pairs gives
+\[
+ \operatorname{softmax}_{D^{a\prime}}(\Pi S\Pi^\top)
+ =\Pi\operatorname{softmax}_{D^a}(S)\Pi^\top.
+\]
+Indeed, $j\mapsto\tau(j)$ bijects the allowed columns of row $i$ with those of row $\tau(i)$, preserving both numerator and denominator. Excluded columns contribute zero. Shared projections give
+$Q'=\Pi Q$, $K'=\Pi K$, and $V'=\Pi V$. Substituting into
+\eqref{eq:gdt-attention}--\eqref{eq:gdt-output} establishes the identity.
+The remaining operations commute with the token permutation, and so do
+their compositions.
+\end{proof}
+
+Covariance of the encodings,
+$P_{\mathrm{abs}}'=\Pi P_{\mathrm{abs}}$ and
+$U'_{\tau(i),\tau(j)}=U_{ij}$, together with covariance of the base token-pair features and the allowed pairs $D^a$, is
+a sufficient construction rule for the proposition's hypotheses. It is not
+necessary for every individual parameterization: a zero encoding projection
+or a head that ignores the affected coordinates can remove a noncovariant
+input from the predictor. For temporal attention, timestamps and eligibility
+rules must transform with the tokens. Relabeling vertices does not permit
+reordering time or changing the prediction cutoff.
+
+The generalized-distance WL comparison imposes conditions beyond these
+symmetry identities. Theorem~24 and Definition~25 of
+\citet[Appendix~C.1]{StollEtAl2025} use a fixed graph, rational-valued pair
+information, a distinct graph token, and a one-hot color construction.
+These conditions cannot be replaced silently by arbitrary real-valued biases,
+fixed practical widths, or truncated encodings. The printed statement also
+combines all iteration indices with a finite layer count. A complete use of
+the lower bound therefore requires an explicit finite-horizon interpretation,
+sufficient widths, and an exact-realization argument. The proof restated as Theorem~35 invokes universal approximation to obtain exact one-hot outputs after dropping residual streams and layer normalization. On a finite set of distinct layer inputs an unconstrained ReLU map of sufficient width \emph{can} interpolate exactly: project to distinct real numbers, then fit a piecewise-linear interpolant to each output coordinate. This observation alone does not give the claimed widths or implement the omitted operations. The equivariance proof does not use this expressivity claim.
+
+\subsection{Self-attention and virtual nodes under uniform approximation}
+
+A virtual node and self-attention both permit global communication, but that
+observation does not determine an expressivity ordering. The GPS architecture of \citet[Section~3.3]{Rampasek2022GPS} combines local message passing with a global attention branch. Rosenbluth and colleagues compare their GPS and message-passing-with-virtual-node classes
+under uniform additive approximation
+\citep[Sections~2 and~4, Corollaries~4.4 and~4.9]{RosenbluthEtAl2024Attention}.
+For a target graph function $f$, the requirement is
+\[
+ \forall\varepsilon>0\quad\exists N_\varepsilon\quad
+ \forall G:\quad |N_\varepsilon(G)-f(G)|\leq\varepsilon.
+\]
+One finite network must satisfy the tolerance at every graph size. The
+specified classes use finite-depth ReLU multilayer perceptrons,
+sum, mean, or max aggregation, global pooling, and softmax attention;
+the uniform GPS analysis omits normalization.
+
+Under these definitions, the authors establish incomparability. One
+separation uses edgeless graphs with bounded features and encodings:
+a virtual-node network represents $|V|^2$ (sum ones at the virtual node, broadcast the count, then sum at the readout), whereas the specified GPS class
+cannot approximate this function uniformly. The reverse separation uses
+edgeless graphs with two fixed feature types and a particular
+attention-derived target
+\citep[Theorem~4.3; Theorem~4.7 and Lemma~4.8]{RosenbluthEtAl2024Attention}.
+Arbitrary additional encodings are not part of that reverse construction.
+The result distinguishes two precisely defined computational classes.
+It does not order all graph transformers and all virtual-node architectures,
+nor does it imply that a training algorithm finds the representing network.
+
+\subsection{Arithmetic and storage costs}
+
+The state carrier also determines the size variables in a complexity bound.
+Consider dense direct arithmetic for one forward layer, with
+$Hd_k=Hd_v=d$, a two-layer feed-forward map of hidden width $f$, and no
+sampling. The following counts refer to scalar multiplications in dense matrix products and value contractions; they exclude scaling by $1/\sqrt{d_k}$, softmax, normalization, biases, token construction and encoding.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Carrier & Multiplications in one layer \\
+\midrule
+$n^2$ ordered pairs & $5n^2d^2+3n^3d+2n^2df$\\
+$N$ ordinary tokens & $4Nd^2+2N^2d+2Ndf$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For pair attention there are four input projections and one output projection. Each of $n^3$ triples requires $d$ products across heads for the scores, $d$ for the Hadamard values and $d$ for weighting those values. For ordinary attention there are three input projections and one output projection, and both $QK^\top$ and $AV$ use $N^2d$ products. Each token also passes through two feed-forward matrices. A direct pair implementation storing triple values uses $O(n^3d+Hn^3+n^2(d+f))$ activation words; for ordinary attention the analogous bound is $O(HN^2+N(d+f))$. Streaming the contraction trades storage for implementation complexity without changing these direct multiplication counts. With $d=64$, $f=128$ and $N=n+1$, their ratios for $n=16,64,256$ are about $17$, $75$, $334$; these compare arithmetic, not elapsed time. If edge tokens are included, substitute $N=n+m_{\rm tok}+1$ before making any comparison.
+
+For $D$ layers, these arithmetic counts are multiplied by $D$, after which
+one must add tokenization, edge-bias evaluation, and encoding construction.
+Materialized relative encodings require up to $O(N^2d_U)$ additional storage
+and $O(N^2d_UH)$ operations for projection. A nonlinear bias map has its own
+cost. Fixed input encodings can be cached, whereas trainable projections
+must be recomputed as their parameters change. Retaining all layer
+activations multiplies the activation storage by $D$; checkpointing changes
+this time--memory tradeoff. Parameter and optimizer storage are separate.
+Sparsity of the observed graph does not reduce a full pair-state space or a
+dense score tensor. Restricting the tuple set, attention support, or numerical
+precision changes the implementation and may also change the applicable
+expressivity result.

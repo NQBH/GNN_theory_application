@@ -1,0 +1,95 @@
+\subsection{Comparing the architectures}\label{sec:model-comparison}
+
+The architectures of this section differ in three choices: the objects that carry states, the pairs of states that communicate, and the way messages are aggregated. \Cref{fig:carriers} draws four carriers on the path $1-2-3$. A state on a directed bond or on an ordered pair of vertices differs from a wider vertex state in two ways. Its index set records structure that a vertex does not see, such as the direction of a bond or the identity of a second vertex. And a relabelling acts on it through the induced permutation of that index set: by $P_\pi$ on vertex states, by $P_{\pi_\Arcs}$ on arc states, and on each channel $c$ of a pair state by $X_{::c}\mapsto P_\pi X_{::c}P_\pi^\top$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  carrier/.style={circle,draw=blue!60!black,fill=blue!12,inner sep=0pt,minimum size=6.5mm,font=\small},
+  obs/.style={thick,black!65},
+  com/.style={thick,dashed,black!45},
+  arcB/.style={-{Stealth[length=1.8mm]},thick,blue!60!black},
+  dot/.style={circle,fill=blue!60!black,inner sep=0pt,minimum size=1.9mm},
+  cell/.style={draw=black!45,minimum size=5.4mm,inner sep=0pt},
+  pcap/.style={font=\small,align=center,anchor=north}]
+% ---------------- (a) vertex states
+\begin{scope}[shift={(0,0)}]
+  \node[carrier] (a1) at (0,0) {1};
+  \node[carrier] (a2) at (1.3,0) {2};
+  \node[carrier] (a3) at (2.6,0) {3};
+  \draw[obs] (a1) -- (a2) -- (a3);
+  \node[pcap] at (1.3,-1.25) {(a) vertices\\ $n=3$ states};
+\end{scope}
+% ---------------- (b) directed bonds
+\begin{scope}[shift={(4.1,0)}]
+  \node[vtx] (b1) at (0,0) {1};
+  \node[vtx] (b2) at (1.3,0) {2};
+  \node[vtx] (b3) at (2.6,0) {3};
+  \draw[arcB] (b1) to[bend left=38] coordinate[pos=0.5] (m12) (b2);
+  \draw[arcB] (b2) to[bend left=38] coordinate[pos=0.5] (m21) (b1);
+  \draw[arcB] (b2) to[bend left=38] coordinate[pos=0.5] (m23) (b3);
+  \draw[arcB] (b3) to[bend left=38] coordinate[pos=0.5] (m32) (b2);
+  \foreach \p in {m12,m21,m23,m32} \node[dot] at (\p) {};
+  \draw[-{Stealth[length=1.6mm]},red!70!black,thick] (m12) to[bend left=55] node[above,font=\scriptsize]{$B$} (m23);
+  \node[pcap] at (1.3,-1.25) {(b) directed bonds\\ $m=4$ states};
+\end{scope}
+% ---------------- (c) ordered pairs
+\begin{scope}[shift={(8.35,0.62)}]
+  \foreach \i in {1,2,3} {
+    \foreach \j in {1,2,3} {
+      \pgfmathtruncatemacro{\dd}{abs(\i-\j)}
+      \ifnum\dd=0 \def\cellcol{black!18}\fi
+      \ifnum\dd=1 \def\cellcol{blue!22}\fi
+      \ifnum\dd=2 \def\cellcol{white}\fi
+      \node[cell,fill=\cellcol] (c\i\j) at ({0.58*(\j-1)},{-0.58*(\i-1)}) {};
+    }
+    \node[font=\scriptsize,anchor=east] at ($(c\i1.west)+(-0.04,0)$) {$\i$};
+    \node[font=\scriptsize,anchor=south] at ($(c1\i.north)+(0,0.02)$) {$\i$};
+  }
+  \draw[red!70!black,dashed,thick,rounded corners=1pt] ($(c11.north west)+(-0.05,0.05)$) rectangle ($(c13.south east)+(0.05,-0.05)$);
+  \draw[red!70!black,dashed,thick,rounded corners=1pt] ($(c13.north west)+(-0.09,0.09)$) rectangle ($(c33.south east)+(0.09,-0.09)$);
+  \draw[red!70!black,very thick] (c13.north west) rectangle (c13.south east);
+  \node[font=\scriptsize,anchor=west,align=left] at (1.75,-0.25) {$i$ row\\[-1pt] $j$ column};
+  \node[pcap] at (0.58,-1.87) {(c) ordered pairs\\ $n^2=9$ states};
+\end{scope}
+% ---------------- (d) complete communication
+\begin{scope}[shift={(12.75,0)}]
+  \node[carrier] (d1) at (0,0) {1};
+  \node[carrier] (d2) at (1.3,0) {2};
+  \node[carrier] (d3) at (2.6,0) {3};
+  \draw[obs] (d1) -- (d2) -- (d3);
+  \draw[com] (d1) to[bend left=48] (d3);
+  \node[pcap] at (1.3,-1.25) {(d) vertex tokens,\\ all pairs communicate};
+\end{scope}
+\end{tikzpicture}
+\caption{State carriers on the path $1-2-3$. Blue marks state carriers in (a), (b) and (d); every cell in (c) carries a state. (a) One state per vertex, as in GCN, GraphSAGE, GAT, GIN and R-GCN. (b) One state per arc, as in D-MPNN: the state of $2\to3$ reads the state of $1\to2$ through the non-backtracking matrix $B$, but not the state of its reverse $3\to2$. (c) One state per ordered pair, as in the Edge Transformer, including the diagonal (grey) and the non-edges $(1,3)$ and $(3,1)$ (white); triangular attention updates the pair $(1,3)$ from row~1 and column~3. (d) Vertex tokens with complete communication, as in globally attending graph transformers: the dashed pair $\{1,3\}$ exchanges information although it is not an edge.}
+\label{fig:carriers}
+\end{figure}
+
+\Cref{tab:architectural-comparison} lists the architectures of this report with their carriers, their defining operations, and the hypothesis a comparison involving each must account for. Transformers are treated in \cref{sec:transformers}.
+
+{\small
+\begin{longtable}{L{0.13\linewidth}L{0.18\linewidth}L{0.30\linewidth}L{0.31\linewidth}}
+\caption{Architectures, their state carriers, and what a comparison must account for.}\label{tab:architectural-comparison}\\
+\toprule
+Model & State carrier & Defining operation & A comparison must account for\\
+\midrule\endfirsthead
+\toprule
+Model & State carrier & Defining operation & A comparison must account for\\
+\midrule\endhead
+\bottomrule\endfoot
+GCN \newline \S\ref{sec:conv-attention} & Vertices & Fixed normalized operator $\widetilde D^{-1/2}\widetilde A\widetilde D^{-1/2}$, then a shared channel map. & the degree information carried by the normalization.\\
+GraphSAGE \newline \S\ref{sec:conv-attention} & Vertices; neighbourhoods may be sampled & Old state combined with an aggregate of the neighbours. & whether the aggregator is a function of the neighbour multiset; with sampling, equivariance per sample or in distribution.\\
+GAT \newline \S\ref{sec:conv-attention} & Vertices; attention within $N(v)$ & Feature-dependent weights, softmax-normalized in each neighbourhood. & the support of attention; the logit bound in \cref{eq:gat-bound} is sharp on the whole cube, not necessarily for fixed features and parameters.\\
+GIN \newline \S\ref{sec:gin} & Vertices & $(1+\epsilon)h_v$ plus the neighbour sum, then an MLP. & injectivity on the features actually attained, which the formula does not guarantee.\\
+R-GCN \newline \S\ref{sec:conv-attention} & Vertices; typed arcs & Relation-specific linear messages with normalizers $c_{v,r}$. & the observed relation labels and the choice of prescribed or learned normalizers.\\
+DCRNN \newline \S\ref{sec:filters} & Vertex states over time & Forward and backward diffusion inside recurrent gates. & equivariance in space and non-anticipation in time, two separate requirements.\\
+LightGCN \newline \S\ref{sec:lightgcn} & Learned user and item embeddings & Polynomial propagation on the bipartite graph; dot-product scores. & joint relabelling of the embedding table; $\rank\widehat Y\le d$.\\
+D-MPNN \newline \S\ref{sec:dmpnn} & Directed bonds & Non-backtracking transitions $B$, then conversion to atoms by $J_{\mathrm{in}}$. & the induced action on arcs; equivariance says nothing about discriminating power.\\
+Higher-order \newline \S\ref{sec:higher-order} & $k$-tuples ($n^k$) or $k$-subsets ($\binom nk$) & Coordinate replacement, subset neighbourhoods or tensor contractions, according to the model. & the initialization, wiring, update and readout: the carrier alone fixes neither refinement power nor operation count.\\
+Edge Transformer \newline \S\ref{sec:transformers} & Ordered pairs ($n^2$) & Triangular attention: $(i,j)$ combines $(i,\ell)$ and $(\ell,j)$ over all $\ell$ \citep{BergenEtAl2021}. & the $n^3$ index triples in direct dense evaluation of a layer.\\
+GDT \newline \S\ref{sec:transformers} & Vertex tokens, possibly arc tokens & Attention with structural biases or encodings \citep{StollEtAl2025}. & the encodings, graph token, numerical precision and width.\\
+EGNN \newline \S\ref{sec:egnn} & Vertex features and coordinates & Invariant messages; coordinate updates along $p_v-p_w$. & the action of $E(d_p)$ on coordinates, in addition to relabelling.\\
+\end{longtable}}
+
+To see why the carrier does not determine expressivity, compare $K_{3,3}$ with the triangular prism. On $V^2$, give each ordered pair its initial type: diagonal, edge or distinct nonedge. Both graphs have type counts $(6,18,12)$, so preserving those types and reading out their histogram cannot distinguish them. On the same pairs compute $(A^2)_{ij}=\sum_\ell A_{i\ell}A_{\ell j}$. Its entries on $K_{3,3}$ are zero or three; adjacent vertices on a triangular face of the prism have exactly one common neighbour. The histogram now separates the graphs. The carrier has $n^2$ states in both cases. The direct matrix product visits $n^3$ triples, a count for this implementation rather than a lower bound.

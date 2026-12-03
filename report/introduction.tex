@@ -1,0 +1,107 @@
+\section{Introduction}\label{sec:intro}
+
+Suppose two traffic sensors have identical speed histories. If the only road joining them is one-way, interchanging upstream and downstream changes the forecasting input; renaming both sensors and transporting their histories with them does not. A model of a molecule faces a different constraint: renumbering the atoms, together with their attributes and bonds, must leave its predicted solubility unchanged. In recommendation even the output has two index sets: permuting the users changes rows of the score matrix, while permuting items changes columns. These are different meanings of symmetry in three tasks often described simply as graph prediction.
+
+Graph neural networks learn functions of relational inputs \citep{ScarselliEtAl2009,GilmerEtAl2017}. Symmetry specifies how a prediction must transform under a change of coordinates. It does not specify how much information the model retains. For example, if every neighbour sends the same nonzero vector $m$, the sum distinguishes $k$ copies from $k+1$, whereas both nonempty lists have mean $m$. Nor is structural information automatically useful: under squared loss, refining a representation cannot improve the best population predictor if the refinement leaves the conditional target mean unchanged. These distinctions give us a way to connect a theorem about an architecture to a question about data.
+
+This report is a guide to the theory for readers who want to build on it. Its central question is: \emph{when does a mathematical statement about a GNN architecture tell us something about a prediction task?} We answer it by describing each architecture through seven features---the input graph, the objects that carry hidden states, the update rule, the relabellings under which the output should transform, the output, the quantifiers of the theorem being invoked, and the computational resources---and by checking, for each theorem, which features it fixes and which a task must supply.
+
+One can follow the mathematics through four small questions. When is it exact to replace a district's sensors by one state (\cref{thm:quotient-propagation})? Can equal item scores yield an equivariant shortlist (\cref{cor:orbit-shortlist})? How often must a single bit sent before a query lose the requested measurement (\cref{thm:onebit-cut})? If a molecular representation is fixed, what is the best worst-case error of a scalar head with bounded slope (\cref{thm:panel-lipschitz})? Each answer comes with an attaining construction and an example in which changing the question changes the answer.
+
+Five kinds of results recur, and they answer different questions. \emph{Symmetry} results say how a prediction changes when the input is relabelled. \emph{Expressivity} results say which inputs a model class can distinguish. \emph{Approximation} results say which functions it can represent to a given accuracy. \emph{Propagation} results say how far, and how faithfully, information travels through the network. \emph{Generalization} results bound the error on new data drawn from a stated distribution. The cost of computation constrains all five. An accuracy table cannot stand in for any of these theorems, and none of them answers the others: a model class that distinguishes more graphs can have exactly the same optimal risk as a weaker one (\cref{sec:representation-risk}).
+
+Three applications make the comparison concrete: multi-horizon speed forecasting on a road-sensor network, recommendation of future items to known users, and the aqueous solubility of unseen molecules predicted from their two-dimensional structure. They differ in what is predicted---a vertex, a user--item pair, a whole graph---in what is known at prediction time, and in which relabellings leave the task unchanged. These differences decide which theorems apply.
+
+\paragraph{What the reader will find.}
+\begin{itemize}
+\item A single formalism for attributed, typed, directed multigraphs, in which the standard architectures are written with their input and output spaces, symmetries and, for specified implementations, operation counts (\crefrange{sec:framework}{sec:objectives}).
+\item Selected results on expressivity and the quantifiers needed to interpret them: Weisfeiler--Leman refinement and logic, uniform and non-uniform computation, aggregation, node identifiers and graph transformers (\crefrange{sec:structural-expressivity}{sec:transformers}).
+\item Propagation, risk and generalization, with short proofs and counterexamples that show where each hypothesis is used (\crefrange{sec:propagation}{sec:generalization}).
+\item A worked case: a recent stability theory for attributed graphs, examined through an explicit counterexample, a metric repair and its consequences (\cref{sec:attributed-case}).
+\item For each application, the hypotheses a task satisfies and the evidence a fair comparison needs (\cref{sec:applications,sec:discussion}).
+\item A multilingual code companion for selected models, counterexamples and finite checks (\cref{app:code}).
+\end{itemize}
+
+\Cref{fig:roadmap} shows how the parts fit together.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  part/.style={draw=black!60,rounded corners=2pt,fill=#1,text width=10.4cm,align=left,inner sep=5pt,font=\small},
+  part/.default={black!3},
+  app/.style={draw=black!60,rounded corners=2pt,fill=blue!6,text width=3.0cm,align=center,inner sep=4pt,font=\small},
+  flow/.style={-{Stealth[length=2mm]},thick,black!60}]
+\node[part] (p1) {\textbf{Formalism} (\S\S\ref{sec:framework}--\ref{sec:objectives})\\ What is the input? Where do hidden states live? Which relabellings act on inputs and outputs?};
+\node[part,below=4mm of p1] (p2) {\textbf{Expressivity} (\S\S\ref{sec:structural-expressivity}--\ref{sec:transformers})\\ Which inputs can a model class tell apart, and with how many rounds, bits and parameters?};
+\node[part,below=4mm of p2] (p3) {\textbf{Propagation, risk, generalization} (\S\S\ref{sec:propagation}--\ref{sec:generalization})\\ How does information spread, what do extra distinctions buy, and what does learning cost?};
+\node[part,below=4mm of p3] (p4) {\textbf{Case study} (\S\ref{sec:attributed-case})\\ How does a stability guarantee depend on the metric, the normalization and the constants?};
+\node[part=blue!4,below=4mm of p4] (p5) {\textbf{Applications and synthesis} (\S\S\ref{sec:applications}--\ref{sec:conclusion})\\ Which hypotheses does each task satisfy, and what must an empirical comparison control?};
+\draw[flow] (p1) -- (p2); \draw[flow] (p2) -- (p3); \draw[flow] (p3) -- (p4); \draw[flow] (p4) -- (p5);
+\node[app,right=6mm of p5.north east,anchor=north west,yshift=6mm] (a1) {Speed forecasting};
+\node[app,below=2mm of a1] (a2) {Recommendation};
+\node[app,below=2mm of a2] (a3) {Solubility};
+\foreach \a in {a1,a2,a3} \draw[flow] (p5.east) -- (\a.west);
+\node[app,fill=green!6,right=6mm of p2.east,anchor=west,yshift=-8mm] (code) {Code companion\\ (\cref{app:code})};
+\foreach \p in {p1,p2,p3,p4} \draw[dashed,black!45] (code.west) -- (\p.east);
+\end{tikzpicture}
+\caption{Map of the report. Each part answers one kind of question; the applications draw on all of them. Dashed lines: the companion provides implementations and finite checks for selected objects.}
+\label{fig:roadmap}
+\end{figure}
+
+\paragraph{How to read this report.} We assume linear algebra, basic probability and elementary graph theory; logic and optimal transport are introduced where they are used. Readers mainly interested in theory can read \cref{sec:framework,sec:message-passing} and then \crefrange{sec:structural-expressivity}{sec:generalization}. Readers mainly interested in applications can read \cref{sec:scope,sec:framework,sec:message-passing,sec:architectures}, the case study and \cref{sec:applications}, returning to the theory when a result is invoked. \Cref{app:notation} lists the notation. Citations point to the version of a paper given in the bibliography; when we rely on a particular theorem, equation or page, the locator follows the citation.
+
+\section{Scope, tasks and sources}\label{sec:scope}
+
+This section fixes the three prediction tasks that serve as running examples, places the report among existing surveys, and explains how published evidence is used.
+
+\subsection{Three prediction tasks}\label{sec:tasks}
+
+\Cref{tab:tasks} summarizes the tasks; the paragraphs below give the details that change which theorems apply.
+
+\begin{table}[ht]
+\centering\small
+\caption{The three prediction tasks. ``Relabelling'' is the symmetry under which the task is unchanged.}
+\label{tab:tasks}
+\begin{tabular}{@{}L{.16\linewidth}L{.15\linewidth}L{.22\linewidth}L{.2\linewidth}L{.19\linewidth}@{}}
+\toprule
+Task & Unit predicted & Known at prediction time & Output and relabelling & Test population\\\midrule
+Speed forecasting & (forecast origin, sensor, horizon) & sensor histories up to the origin; road graph; fitted state & a matrix in $\R^{n\times J}$; relabelling sensors permutes its rows, time is fixed & later times at the same sensors\\
+Recommendation & (user, eligible item) & interactions before the cutoff; user and item identities & a score matrix; users and items are relabelled separately & future interactions of known users and items\\
+Solubility & a molecule & its two-dimensional atom--bond graph with attributes & a scalar, invariant under relabelling the atoms & held-out structures; novelty depends on grouping and split\\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Speed forecasting.} At a forecast origin $t$ we predict the speed at each sensor $0<\delta_1<\dots<\delta_J$ steps ahead, using only data and fitted quantities available at $t$. The task is defined together with its chronological test period, the length of the input window, the sampling interval, the treatment of missing values, and whether the model is refitted as time passes. Forecasting at new sensors or in a new city is a different task, and so are flow prediction, route choice and signal control; we do not treat them.
+
+\paragraph{Future recommendation.} At a global cutoff time we rank, for each known user, the items eligible under the catalogue and availability rule known at the cutoff. Only earlier interactions enter the predictor; interactions during the later evaluation window supply labels. The task is specified by the interaction type, the evaluation window, the value of $K$, the rule deciding which items are available, the treatment of repeated interactions, and whether the full catalogue or a sample of candidates is ranked. A recorded future interaction is evidence of behaviour under the platform's past exposure policy, not a measurement of preference or of the effect of a different recommendation. Cold-start users, session-based recommendation, rating regression and click-through prediction need formulations of their own.
+
+\paragraph{Aqueous solubility.} For an unseen small molecule we predict a measured solubility endpoint from its two-dimensional atom--bond graph. The endpoint specification must identify units and logarithm convention, record assay conditions such as pH and temperature when known, and explain how duplicate or conflicting measurements are handled. Measured coordinates may supply new information; a conformer computed deterministically from the same graph does not. External pretraining supplies information to the fitted model without necessarily adding a per-molecule input. A split by rows establishes transfer to unseen encoded structures only after checking for duplicates across that split.
+
+\subsection{Related surveys}\label{sec:related}
+
+For the general model class we refer to the textbook of \citet{Hamilton2020Book}, the survey of \citet{WuEtAl2021Survey} and the geometric deep learning programme of \citet{BronsteinEtAl2021}. On expressivity, \citet{MorrisEtAl2023WL} survey the Weisfeiler--Leman algorithm in machine learning, \citet{Jegelka2022} surveys representation and learning theory, and \citet{ZhangEtAl2025Expressivity} classify notions of expressive power and the enhancements built on features, topology and architecture \citep[Sections~III--IV]{ZhangEtAl2025Expressivity}. On generalization, \citet{VasileiouEtAl2025Survey} compare VC, Rademacher, stability, PAC-Bayesian and covering-number analyses across graph-level, node-level and out-of-distribution settings \citep[Section~1.1 and Table~1]{VasileiouEtAl2025Survey}. \citet{JuEtAl2025} organize the practical difficulties of GNNs under class imbalance, noise, privacy and distribution shift \citep[Section~I]{JuEtAl2025}.
+
+The application literature is as large. \citet{XueEtAl2025} review GNNs for transportation prediction, operations and industrial use. \citet{GaoEtAl2023} organize GNN-based recommendation by stage, scenario, objective and application, including graph construction, propagation and efficiency \citep[pp.~1--4 and Section~3.4]{GaoEtAl2023}. For molecules, \citet{LiEtAl2026Molecular} propose a framework for choosing a property predictor that weighs data, computation, geometric inputs, distribution shift and interpretability \citep[Section~3.3 and Table~2]{LiEtAl2026Molecular}, and \citet{BerryCheng2025} survey drug-discovery tasks more broadly. For recommender systems, the reproducibility study of \citet{FerrariDacremaEtAl2025}, which retunes the hyperparameters of published message-passing recommenders, is directly relevant to \cref{sec:recommendation}.
+
+What this report adds is the comparison itself. We relate what each architecture computes on to the quantifiers of the theorems about it and to the targets of the three tasks, and we give short arguments and counterexamples wherever they show where a hypothesis is used.
+
+\subsection{How sources are used}\label{sec:sources}
+
+The literature comparison is selective. It builds on a report completed in October 2026, with targeted checks of definitions, theorem statements, evaluation protocols and data artifacts through 1 December 2026. The dates refer to inspection, not to exhaustive coverage of publications. For a version-sensitive result we cite the text whose definitions are at issue. We distinguish a defect in an argument from a counterexample to its conclusion, and identify explicitly when a repair changes a definition. \Cref{app:sources} explains several conventions that otherwise obscure these comparisons.
+
+Benchmark numbers below are attributed to their reporting studies; we did not retrain the competing models. A separate calculation on measured ESOL responses concerns the minimum empirical error permitted by a specified molecular encoding. It is neither a benchmark reproduction nor an estimate of test error. Finite examples in the code companion illustrate algebraic or combinatorial results under declared arithmetic conventions.
+
+Comparisons of published numbers need one more definition.
+
+\begin{definition}[Evaluation protocol]\label[definition]{def:protocol}
+The \emph{protocol} of an empirical result is the tuple
+\begin{multline*}
+\mathcal P=(\text{target},\ \text{data and version},\ \text{split},\ \text{information},\\
+\text{metric},\ \text{model selection},\ \text{resources},\ \text{comparators}).
+\end{multline*}
+For a comparison of architectures, hold fixed the prediction problem, available information, evaluation rule and relevant resource budgets. A comparison of complete systems can allow different inputs or budgets, provided that the difference is stated. The comparator set matters to a claim of best performance; it need not coincide for every pairwise contrast.
+\end{definition}
+
+\begin{example}
+Two forecasting results on the same METR-LA benchmark need not identify an architectural effect: one study may feed the model a week of history and another an hour, so the ``information'' coordinate differs even though dataset, split and metric agree. \Cref{sec:traffic} discusses such a case.
+\end{example}

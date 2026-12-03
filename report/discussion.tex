@@ -1,0 +1,94 @@
+\section{Mathematical comparison and application transfer}\label{sec:discussion}
+\subsection{The questions a comparison must keep separate}
+The preceding results organize the theory along several axes. A stronger result on one axis need not improve another. In particular, adding a distinguishing feature can increase expressivity without changing the optimal risk for a target that does not depend on that feature. A universal approximation theorem may allow network size to grow with the graph order or required accuracy. An exact-arithmetic simulation may use an increasing number of bits. These are mathematical properties of the theorem, not secondary implementation details.
+
+\begin{longtable}{p{.17\linewidth}p{.38\linewidth}p{.35\linewidth}}
+\caption{Distinct mathematical questions in the comparison of GNNs.}\label{tab:theory-axes}\\
+\toprule Question & Mathematical statement & Additional requirement for prediction\\\midrule\endfirsthead
+\toprule Question & Mathematical statement & Additional requirement for prediction\\\midrule\endhead
+Symmetry & $F(g\cdot x)=g\cdot F(x)$ for a specified group action. & The action must describe a transformation that preserves the task.\\
+Expressivity & Separation of input equivalence classes, or definability of a query. & The distinctions must matter to the target on admissible inputs.\\
+Approximation & Density in a function space with a specified domain and topology. & Finite resources, parameter selection, and attainable error.\\
+Propagation & A dependency radius, contraction estimate, or capacity bound. & The restricted information must be necessary for the target.\\
+Generalization & A risk bound under a loss and sampling law. & Appropriate constants and a sampling model that describes the application.\\
+Computation & Operation, memory, or bit-complexity bounds. & The entire procedure, including construction and preprocessing, must fit the resource budget.\\\bottomrule
+\end{longtable}
+
+\subsection{Transferring a theorem to a task}
+A theorem about anonymous simple graphs cannot be applied to a typed temporal predictor solely because both use message passing. The transfer requires a compatible input signature and hidden-state carrier; an appropriate action on all inputs and fitted state; a matching output and loss; and the same depth, precision, and parameter quantifiers. For a statistical result, the distribution and sampling unit must also agree.
+
+\begin{longtable}{p{.19\linewidth}p{.29\linewidth}p{.42\linewidth}}
+\caption{Principal mathematical obligations for the three applications.}\label{tab:transfer}\\
+\toprule Task & Relevant structure & Obligation before applying a theorem\\\midrule\endfirsthead
+\toprule Task & Relevant structure & Obligation before applying a theorem\\\midrule\endhead
+Speed forecasting & Directed, weighted spatial relations and a history available at the forecast origin; node-level vector output. & Account for the history and graph-construction state in the symmetry and locality statements. A graph-level i.i.d. theorem does not describe dependent forecast origins without further assumptions.\\
+Recommendation & A typed bipartite interaction graph; pair scores and a constrained catalogue. & Include entity parameters, time eligibility, candidate nonedges, and the ranking objective. Symmetry of scores does not settle equivariance of a deterministic tie-breaking rule.\\
+Solubility & Attributed atom--bond structure; an invariant graph-level scalar. & Specify molecular identity and the endpoint, bond typing, readout normalization, and the test population. For a theorem on spatial coordinates, specify how those coordinates are observed or constructed. Graph classification does not establish a regression guarantee.\\\bottomrule
+\end{longtable}
+
+The distinction between observed and computational graphs is especially useful here. A learned dense adjacency can shorten computational paths without adding new observations. An externally supplied road map can add information. A molecular fingerprint is a deterministic structural representation, but it may discard distinctions preserved by an atom--bond graph. These statements concern information and representation; their effect on finite-sample prediction depends on the hypothesis class and learning procedure.
+
+\subsection{Three ways a prediction can lose a distinction}\label{sec:three-transfers}
+The easiest transfer to justify is often a negative one: specify two admissible records that the predictor treats identically, then calculate what any common prediction must cost. The calculation depends on the output. Here are three different versions.
+
+\paragraph{A sensor beyond the receptive field.}
+Consider the directed chain $u_0\to u_1\to\cdots\to u_{L+1}$. At one forecast origin give the upstream sensor an observed binary congestion flag $b$; every other input, including the downstream speed history, is the same in the two records. Suppose there are $L$ synchronous incoming-message rounds, local initialization, a node-local prediction head, and no global feature or preprocessing that transmits $b$. By induction a state after $j$ rounds depends only on the incoming radius-$j$ ball. Thus the prediction at $u_{L+1}$ is a common number $c$. In a synthetic law with two equiprobable records set the future speed to $40+20b$. Then
+\[
+ \tfrac12(c-40)^2+\tfrac12(c-60)^2=(c-50)^2+100.
+\]
+An extra round can transmit the bit on this chain. The lower bound is exact for the stipulated law; establishing an analogous effect on an actual road would require observed outcomes and a justified dependency, not merely a drawing of the road.
+
+\paragraph{Indistinguishable items at the cutoff.}
+Fix a user and a block of $m$ eligible items. Suppose the input and fitted state are fixed under every permutation of this block, and the scorer is equivariant. Its scores on the block must be equal: interchange any two items. An equivariant deterministic rule cannot select exactly $k$ of them when $0<k<m$, since no such subset is fixed by all transpositions. A uniformly randomized $k$-subset is equivariant in law and includes any designated relevant item with probability $k/m$. With four tied items, one relevant item and two slots this contribution to the hit probability is $1/2$. Choosing the first two database IDs breaks the symmetry. Distinct learned ID vectors can already break the premise, so equal graph neighbourhoods alone do not establish this tie.
+
+\paragraph{Molecules in one representation class.}
+On a finite evaluation panel, fix both the featurization and a partition $\mathcal C$ into classes within which a model must make a common scalar prediction. For responses $y_i$ in class $C$, write $\bar y_C=|C|^{-1}\sum_{i\in C}y_i$. Completing the square class by class gives the exact empirical squared-error floor for an unrestricted classwise head:
+\[
+ \min_{(a_C)}\frac{1}{N}\sum_{C\in\mathcal C}\sum_{i\in C}(y_i-a_C)^2
+ =\frac{1}{N}\sum_{C\in\mathcal C}\sum_{i\in C}(y_i-\bar y_C)^2 .
+\]
+An interpretation in terms of distinct molecules requires specifying the graph labels, proving a collision for those labels, and checking compound identity and measured responses. The ESOL calculation in the applications chapter illustrates why a pair of data records is not necessarily a pair of distinct encoded molecules. Assay variability or an omitted stereochemical descriptor may cause a difference within a class. Even a measured floor on a finite panel is not a population error estimate. Conversely, a zero floor says only that the head could interpolate the classes; it says nothing about prediction on a new scaffold.
+
+\subsection{Three short problems that test the hypotheses}\label{sec:three-problems}
+The following variations each change only one assumption of an earlier example. Try answering the italicized question before reading the calculation.
+
+\paragraph{1. Pool a road network.}
+Ten north-district sensors all have state $2$, while one south-district sensor has state $8$. Assume that the normalized propagation satisfies $PU=UQ$ for these two districts.
+\emph{Does exact propagation on the two districts justify an unweighted district mean?}
+Already at depth zero the sensor mean is $28/11$, while the unweighted district mean is $5$. The intertwining identity transports hidden states; it does not transport a sampling measure for free. The correct cell weights are $10/11$ and $1/11$. The same weights recover the full sensor mean after every layer that maintains cell-constant states.
+
+\paragraph{2. Change the prediction space.}
+At the same encoded graph put three vector labels at the vertices of an equilateral triangle of side two in $\mathbb R^2$. A deterministic decoder must output one point. \emph{Is half the largest pairwise label difference still the sharp maximum error?}
+Let $o$ be the triangle centre and let the labels be $v_i$. For every $c$,
+\[
+ \tfrac13\sum_{i=1}^{3}\|c-v_i\|_2^2
+ =\|c-o\|_2^2+4/3 .
+\]
+Indeed $\sum_i(v_i-o)=0$ and the squared circumradius is $4/3$. The maximum squared distance is at least the average, and $o$ makes all three distances equal. The answer is therefore $2/\sqrt3>1$. This is precisely where the scalar proof in \cref{thm:panel-lipschitz} uses the order structure of $\mathbb R$: pairwise overlap of intervals guarantees common overlap; three unit disks centred at these labels have no common point.
+
+\paragraph{3. Change what a recommendation returns.}
+Suppose the stabilizer of the full input permutes two blue and three gold tied items independently. \emph{Can one return the blue pair as an unordered shortlist? Can one put those same two items in a deterministic ordered list?}
+The entire blue orbit is fixed as a set, so the unordered answer is admissible. Swapping its two elements reverses any ordering, ruling out an equivariant ordered list. A fair orientation works in distribution: each order has probability $1/2$, and the swap interchanges the two outcomes. No change to the score function was needed to change the answer to the mathematical question.
+
+\subsection{Directions for further mathematical work}
+Three problems follow from the comparison. The first is a precise theory for typed temporal models with nonanticipating graph constructions. A useful result would define the time-unrolled structure, identify the refinement or logical fragment that matches the architecture, and establish which distinctions remain available under a fixed computational budget. A routine permutation proof alone would not resolve this problem.
+
+The second is a task-admissible representation lower bound. One route is to construct inputs that satisfy the domain constraints, prove that the chosen architecture identifies them, and show that a specified target functional separates them. The resulting approximation lower bound can then be compared with the cost of an architecture that removes the obstruction. Toy graph pairs are informative for expressivity but cannot be assigned different measured molecular properties or future interactions without evidence.
+
+The third is quantitative stability under the normalization actually used by a model. Such a theorem should track degree dependence, biases, feature magnitudes, edge perturbations, and the behavior of any fitted graph construction. If a transport or graph-limit distance is used, its metric, compactness, and continuity properties must be established before it enters a risk argument. A repaired bound is valuable only when its assumptions and constants clarify a problem that existing bounds do not already resolve.
+
+The concrete calculations above address particular instances; the broader questions remain open here. Resolving them requires proofs under the stated task assumptions and comparison with the corresponding representation, stability, and generalization results.
+
+\section{Limitations}\label{sec:limitations}
+The comparison covers selected architectures and three prediction tasks. Some results are specific to an identified preprint version. The mathematical objections concern the displayed definitions and proof steps in those versions; they are not verdicts on every conclusion of the corresponding papers.
+
+All results retain their stated domains and arithmetic models. Exact equivariance need not be bitwise invariance in floating-point computation. Locality depends on the complete communication mechanism, while contraction alone does not imply task failure. Generalization bounds require a suitable sampling law and controlled constants; approximation does not supply an optimizer or a sample-complexity guarantee.
+
+All predictive benchmark scores quoted here are source-reported; we did not retrain those models. The ESOL calculation uses measured records to study a fixed representation, without fitting a predictor or estimating held-out error. Differences in information access, resource accounting, assay definition, temporal eligibility, and uncertainty reporting preclude a common numerical ranking. Operational benefit requires evidence about the decisions made using a predictor.
+
+\section{Conclusion}\label{sec:conclusion}
+The mathematical differences between graph neural networks begin with their input signatures and state spaces. Vertex updates, directed-bond propagation, tuple refinement, global attention, and coordinate updates impose distinct symmetry and computational requirements. Refinement theory, logic, approximation, propagation, and generalization each provide a useful comparison under explicit hypotheses.
+
+There is a practical way to use an expressivity theorem before training a model: inspect the records it forces together. On the 1,128 solubility records of \cref{sec:esol-floor}, three rounds of refinement already distinguish every pair of nonisomorphic encoded graphs. The minimum empirical MSE over unrestricted classwise predictions is then $6099/11750000$, entirely due to differing labels within six isomorphic pairs. A fitted network can also err on singleton classes or fail to attain the mean on a tied class. On a road network the corresponding question is which histories can reach the forecast sensor in time. For recommendation it is which eligible comparisons receive enough weight in the objective. In each case the architectural question becomes useful once the graph, the admissible information and the loss have been specified together.
+
+\paragraph{Preparation.} The report synthesizes the original complete report with its subsequent author-supplied Claude audit. ChatGPT assisted with mathematical editing, source comparison, and construction and checking of the code companion. The detailed edition history and verification coverage accompany the sources.

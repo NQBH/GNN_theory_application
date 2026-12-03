@@ -1,0 +1,142 @@
+\section{Computational examples and independent checks}\label{app:code}
+
+The programs make four choices explicit: where an arc contributes, whether the two
+coordinates of a pair share a replacement vertex, whether excess mass must be moved,
+and how rapidly a prediction may change between inputs. Each choice has a mathematical
+witness small enough to check by hand.
+
+\paragraph{Where an arc contributes.}
+In the C implementation, arc $a$ has sender $s(a)$, receiver $t(a)$, type $r(a)$ and
+integer weight $w_a$. Given one scalar state $x_i$ per vertex, the essential operation is
+\[
+  y_{t(a),r(a)}\mathrel{+}=w_a x_{s(a)}.
+\]
+It implements one linear aggregation. Two parallel arcs make two
+contributions, a loop reads the old state, and an isolated receiver has a zero row.
+The implementation reads the arc list once. With $n$ vertices, $m$ arcs and $R$ relations,
+aggregation and output take $O(nR+m)$ word operations and $O(nR+n)$ words;
+parsing also scans the input bytes. The test oracle takes a different route: it builds $R$ integer matrices
+with receiver rows and computes their products with $x$ in Python. The two routes agreed
+entrywise on 128 inputs, including permuted copies. All products and sums fit signed
+64-bit integers under the documented input bounds.
+
+\paragraph{Why a common replacement vertex matters.}
+The C++ example compares two simple undirected graphs with constant initial labels.
+At a pair $(i,j)$ collect the list
+\[
+  \bigl[\, (c(w,j),c(i,w)):w\in V\,\bigr].
+\]
+Sorting this list preserves the pairing by $w$; sorting its two projections separately
+does not. Together with the old colour, the sorted list is an exact dictionary key.
+The dictionary is shared between the two graphs in each round. A second routine uses
+ordinary vertex colour refinement. The Python oracle compares literal nested signatures,
+without assigning integer colours. The two implementations agreed in rounds $0,1,2$ on
+all 64 ordered pairs of the eight labelled simple graphs on three vertices, and on two
+six-vertex controls. On the triangular prism and $K_{3,3}$ the vertex histograms agree
+in all three rounds; the pair histograms differ in round one. In the prism an edge of a
+triangle has a common neighbour; in the bipartite graph no edge does. On a relabelled
+prism both histograms agree. These calculations illustrate the distinction between the
+two updates; no stabilized equivalence theorem is inferred from three rounds.
+
+\paragraph{When a discrepancy can be detected exactly.}
+For masses $a,b$ at two sites of cost $d$, moving mass $z$ costs
+$d z+a+b-2z$. The admissible interval is $[0,\min(a,b)]$ if both deletion and
+creation are allowed. Its minimum occurs at an endpoint; forced matching admits only the
+right endpoint. Using rational arithmetic for two copies of $K_2$
+(label $+1$ throughout one graph and $-1$ throughout the other) and a two-vertex edgeless graph
+(label $0$), the direct cost at depth two is $9/2$ with forced matching and $4$ with the
+repaired inner lift. Each leg of the detour costs $2$ in both cases. The outer coupling
+between graph probability laws is balanced. The inequality $9/2>2+2$ disproves the triangle
+inequality for this instance; equality after repair checks this example,
+while the general metric argument is analytical. A second implementation,
+\texttt{finite\_transport.py}, expands rational atomic masses into equal units and solves the
+resulting assignment problem by dynamic programming on subsets. For unit-price deletion
+it truncates the inner transport cost at two; it does not truncate the outer balanced
+coupling. The routine agreed with both hand recursions through depth three and checked all
+512 ordered triangle inequalities on eight labelled two-vertex graphs at depth two
+for the repaired cost. Its ten-unit cap limits computation, not the theorem.
+
+\paragraph{A machine-checkable best Lipschitz fit.}
+The C++ routine for~\eqref{eq:panel-lipschitz} accepts integer labels, an integer
+pseudometric matrix and a nonnegative rational slope $K=p/q$. It emits a reduced
+rational error, a pair witnessing the lower bound, and a feasible fitted vector.
+For $z=(0,0,1)$ with the ordinary distance, $y=(0,2,5)$ and $K=1$, the output is
+$2$, the first and third records, and $(2,2,3)$: the gap of $5$ can be reduced by
+at most $1$ through slope, leaving $4$ to be absorbed at the two endpoints.
+At $K=3$ the first two records instead witness the unavoidable error $1$.
+All intermediate numerators fit in signed 64-bit integers within the input limits.
+Validating the $n$-point distance table takes $O(n^3)$ comparisons; computing the
+radius and fitted values then takes $O(n^2)$ bounded-word operations apart from
+the $n+1$ fraction reductions. The table occupies $O(n^2)$ space.
+
+The Python oracle uses a different criterion. With one extra vertex of potential
+zero, the pairwise Lipschitz and response-interval constraints become bounds on
+differences of potentials. A solution exists exactly when no directed cycle has
+negative total bound: summing around a cycle proves necessity, and shortest-path
+potentials from an auxiliary source prove sufficiency. The oracle enumerates all
+simple cycles and checks both closed response intervals and their strict versions,
+using exact rational weights and an infinitesimal decrease on the strict bounds.
+There are finitely many simple cycles, so a common sufficiently small positive
+decrease exists exactly when no cycle is negative in lexicographic order.
+A feasible closed fit and infeasible strict fit certify the real optimum without
+discretizing the decoder. The two routines agreed on 1,305 panels covering all
+pseudometrics of order at most three with entries in $\{0,1,2\}$ on nonempty
+labelled sets, response vectors in $\{-1,0,1\}^n$ and
+$K\in\{0,1/2,1\}$. Five additional fixtures checked worked cases and integer
+bounds; six malformed panel inputs were rejected. Across the three native programs,
+a separate parser check rejected 24 malformed streams. Two maximal arc lists gave
+the expected signed endpoint sums $\pm 10^{13}$.
+
+\paragraph{From objectives to reported errors.}
+The script \texttt{examples.py} separates three evaluation conventions on synthetic
+data. Two forecast origins yield absolute errors $2-1$ and $3-1$ at horizon one, hence
+mean $3/2$. At horizon two only one label is observed and its absolute error is $1$.
+At horizon three no target is observed: its mean error is undefined.
+In a ranking example, exponentiating three times the mean logistic comparison loss
+gives $50/9$ and $101/20$ for two scorers; the smaller product belongs to the scorer
+that misses the future positive at rank one. Finally, absolute errors $(0,0,0,4)$
+on preassigned groups $(x,x,x,y)$ have molecule-weighted mean $1$ and mean of
+group means $2$. This illustrates the weighting of error summaries after a scaffold split;
+no scaffold extraction, measured solubility, or fitted predictor is used.
+
+\paragraph{Scope of the numerical checks.}
+The NumPy exercises include a typed message layer and its prediction heads, normalized
+convolution, relation-specific updates, diffusion, embedding propagation on a bipartite
+graph, directed bonds, pair states, and Euclidean equivariance. Twenty registered
+checks passed. For a reference tensor $X$ and its relabelled-run counterpart
+$Y$, let $e=\max_i|X_i-Y_i|$ and $a=\max_i|X_i|$. Across the tested state
+and message tensors on 100 random typed multigraphs, the largest absolute error
+$e$, relative error $e/a$, and scaled error $e/\max(1,a)$ were respectively
+$8.60\times 10^{-16}$, $8.28\times 10^{-16}$, and $5.55\times 10^{-16}$.
+For a zero reference the relative error is defined as zero if $e=0$ and
+$+\infty$ otherwise. At the final vertex layer, 1,564 of 1,995 binary64
+patterns matched; comparing their bits distinguishes $+0$ from $-0$.
+For a single undirected edge of weight two, unit self-loops, and input
+$(0,1)$, the normalized convolution before activation gives $(2/3,1/3)$.
+Omitting the edge weight from the numerator would give $1/3$ in the first
+coordinate. Further controls split the edge into parallel arcs and include
+a pre-existing loop and an isolated vertex. A mutation test detected all six deliberately altered
+operators, including reversed diffusion directions and the inclusion of immediate
+bond reversals. Three additional fixtures check a parallel-arc mean, the singleton
+point-cloud convention and an empty $k$-neighbour list. In a separate contraction
+diagnostic, 463 of 3000 finite trials had computed contraction factor below $10^{-9}$.
+A ratio of residual to bound is ill-conditioned there; the largest positive excess
+divided by $\max(1,\lVert X^{(L)}\rVert_F)$ was $3.77\times10^{-16}$.
+These are floating-point observations on fixed inputs, not certified error bounds.
+
+\paragraph{Reproduction.}
+From the supplied \texttt{code/} directory, run \texttt{python3 -B verify.py}.
+This executes the dataset-free suite, including the exact finite quotient check
+and the one-bit codebook enumeration. In the latter, the minimum total numbers
+of wrong bits over all input words of lengths one through five are respectively
+$0,2,6,20,50$; dividing by $m2^m$ gives the mean coordinate-error probability.
+To run only the native comparisons, use \texttt{python3 -B crosscheck.py}.
+The checks used Python~3.12.14, NumPy~2.3.5, and GCC/G++~14.2.
+The C executable uses C23 checked integer arithmetic. The C++ executables are
+compiled in C++26 mode (\texttt{-std=c++2c} here), and require support for
+user-generated static-assert messages. The refinement code uses a span to
+sort the neighbours without moving the leading centre colour. The older language
+modes are not fallback targets; the tests establish support for the features used,
+not complete implementation of a language standard. The README gives the exact
+input conventions and per-program commands. The optional ESOL calculation requires
+the pinned dataset and its documented parser; no training is needed.
